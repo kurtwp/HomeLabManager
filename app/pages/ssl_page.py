@@ -1,6 +1,6 @@
 """SSL Certificate Tracker page — monitor certificate expiry dates."""
 
-from nicegui import ui
+from nicegui import run, ui
 
 from app.database.db import get_session_direct as get_session
 from app.services.ssl_service import (
@@ -12,6 +12,8 @@ from app.services.ssl_service import (
     check_certificate,
 )
 from app.pages.layout import page_layout
+from app.pages.job_status import job_status, start_job
+from app.database.db import get_session as session_scope
 from app.services.permissions import admin_only
 
 
@@ -38,18 +40,22 @@ def render_ssl_tracker():
 
         ui.separator()
 
+        status = job_status(["certificates"], on_done=lambda: reload_list())
+
         certs_container = ui.column().classes("w-full mt-4 gap-3")
+
+        def check_all_task():
+            result = refresh_all_certificates()
+            return (f"Checked {result['checked']}: {result['expiring']} expiring, "
+                    f"{result['expired']} expired, {result['errors']} errors")
+
+        def reload_list():
+            session.rollback()  # read what the check wrote
+            refresh_list()
 
         @admin_only
         def do_check_all():
-            ui.notify("Checking all certificates...", type="info")
-            result = refresh_all_certificates()
-            ui.notify(
-                f"Checked {result['checked']}: {result['expiring']} expiring, "
-                f"{result['expired']} expired, {result['errors']} errors",
-                type="positive" if result["expired"] == 0 else "warning",
-            )
-            refresh_list()
+            start_job(status, "certificates", "Checking all certificates", check_all_task)
 
         def refresh_list():
             certs_container.clear()
@@ -146,8 +152,13 @@ def render_ssl_tracker():
                             ui.label(f"Error: {cert.last_error}").classes("text-xs text-red mt-1")
 
         @admin_only
-        def do_refresh_one(cert_id):
-            result = refresh_certificate(session, cert_id)
+        async def do_refresh_one(cert_id):
+            def check():
+                with session_scope() as s:
+                    return refresh_certificate(s, cert_id)
+
+            result = await run.io_bound(check)
+            session.rollback()
             if result["success"]:
                 ui.notify(f"Certificate OK — {result['days_remaining']} days remaining", type="positive")
             else:
@@ -184,12 +195,12 @@ def render_ssl_tracker():
         test_result = ui.label("").classes("text-sm mt-2")
 
         @admin_only
-        def test_cert():
+        async def test_cert():
             if not add_host.value:
                 ui.notify("Enter a host", type="warning")
                 return
             port = int(add_port.value or 443)
-            result = check_certificate(add_host.value.strip(), port)
+            result = await run.io_bound(check_certificate, add_host.value.strip(), port)
             if result["success"]:
                 test_result.text = f"✅ Valid — {result['days_remaining']} days remaining ({result['subject'][:40]})"
                 test_result.classes(remove="text-red", add="text-green")

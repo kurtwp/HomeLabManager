@@ -1,6 +1,6 @@
 """SNMP Discovery and Device Info page."""
 
-from nicegui import ui
+from nicegui import run, ui
 
 from app.database.db import get_session_direct as get_session
 from app.models.ip_address import IPAddress
@@ -136,7 +136,7 @@ def render_snmp():
                     single_result = ui.column().classes("w-full mt-4")
 
                     @admin_only
-                    def query_single():
+                    async def query_single():
                         if not ip_input.value:
                             ui.notify("Enter an IP address", type="warning")
                             return
@@ -145,7 +145,7 @@ def render_snmp():
                             ui.spinner(size="lg")
 
                         args = get_snmp_args()
-                        info = get_device_info(ip_input.value, **args)
+                        info = await run.io_bound(get_device_info, ip_input.value, **args)
 
                         single_result.clear()
                         with single_result:
@@ -440,7 +440,7 @@ def render_snmp():
                     known_results = ui.column().classes("w-full mt-4")
 
                     @admin_only
-                    def query_known_devices():
+                    async def query_known_devices():
                         # Query ALL known IPs, not just device-linked ones
                         all_ips = session.query(IPAddress).all()
                         if not all_ips:
@@ -468,19 +468,19 @@ def render_snmp():
 
                         args = get_snmp_args()
 
-                        # Run queries in parallel to avoid blocking the event loop
+                        # Run queries in parallel, off the event loop
                         from concurrent.futures import ThreadPoolExecutor, as_completed
 
-                        results = []
-                        with ThreadPoolExecutor(max_workers=20) as executor:
-                            futures = {
-                                executor.submit(get_device_info, ip, **args): ip
-                                for ip in ip_list
-                            }
-                            for future in as_completed(futures):
-                                ip = futures[future]
-                                info = future.result()
-                                results.append((ip_to_label.get(ip, ""), info))
+                        def query_all():
+                            found = []
+                            with ThreadPoolExecutor(max_workers=20) as executor:
+                                futures = {executor.submit(get_device_info, ip, **args): ip for ip in ip_list}
+                                for future in as_completed(futures):
+                                    ip = futures[future]
+                                    found.append((ip_to_label.get(ip, ""), future.result()))
+                            return found
+
+                        results = await run.io_bound(query_all)
 
                         known_results.clear()
                         with known_results:

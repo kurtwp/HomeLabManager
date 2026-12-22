@@ -7,7 +7,7 @@ import socket
 import ipaddress
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from nicegui import ui
+from nicegui import run, ui
 
 from app.database.db import get_session_direct as get_session
 from app.models.ip_address import IPAddress, AssignmentType, IPStatus
@@ -59,7 +59,7 @@ def render_ping_scan():
         results_container = ui.column().classes("w-full mt-4")
 
         @admin_only
-        def run_ping_scan():
+        async def run_ping_scan():
             target = target_input.value
             if not target:
                 ui.notify("Enter a target", type="warning")
@@ -87,10 +87,10 @@ def render_ping_scan():
             # Try fping first (much faster), fall back to threaded ping
             timeout_sec = int(timeout_input.value or 1)
             scan_method = "fping" if shutil.which("fping") else "ping"
-            found_hosts = _scan_with_fping(ip_list, target, timeout_sec)
+            found_hosts = await run.io_bound(_scan_with_fping, ip_list, target, timeout_sec)
             if found_hosts is None:
                 scan_method = "ping"
-                found_hosts = _scan_with_ping(ip_list, timeout_sec)
+                found_hosts = await run.io_bound(_scan_with_ping, ip_list, timeout_sec)
 
             # Sort by IP numerically
             found_hosts.sort(key=lambda x: ipaddress.ip_address(x["ip"]))
@@ -105,7 +105,7 @@ def render_ping_scan():
             try:
                 from app.services.unifi_service import fetch_networks_from_unifi, is_configured
                 if is_configured():
-                    unifi_nets = fetch_networks_from_unifi()
+                    unifi_nets = await run.io_bound(fetch_networks_from_unifi)
                     for unet in unifi_nets:
                         ipv4_config = unet.get("ipv4Configuration")
                         if isinstance(ipv4_config, dict):
