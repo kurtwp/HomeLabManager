@@ -1,0 +1,148 @@
+"""Light, Slate (default) and Dark themes for every page.
+
+Colours are CSS variables chosen by ``<html data-theme=...>``. The choice is kept
+in the visitor's NiceGUI user storage, so it needs no database write and works
+for read-only accounts too.
+"""
+
+from nicegui import app, ui
+
+THEMES = {"light": "light_mode", "slate": "contrast", "dark": "dark_mode"}
+DEFAULT_THEME = "slate"
+
+# name: light, slate, dark (RGB triplets)
+TOKENS = {
+    "canvas": ("248 250 252", "30 41 59", "9 9 11"),
+    "card": ("255 255 255", "51 65 85", "24 24 27"),
+    "raised": ("241 245 249", "61 76 99", "39 39 42"),
+    "line": ("203 213 225", "71 85 105", "63 63 70"),
+    "fg": ("15 23 42", "241 245 249", "250 250 250"),
+    "muted": ("71 85 105", "203 213 225", "161 161 170"),
+    "brand": ("3 105 161", "125 211 252", "56 189 248"),
+    "onbrand": ("255 255 255", "15 23 42", "9 9 11"),
+    "ok": ("4 120 87", "110 231 183", "52 211 153"),
+    "warn": ("180 83 9", "252 211 77", "251 191 36"),
+    "bad": ("190 18 60", "253 164 175", "251 113 133"),
+    "pool": ("109 40 217", "196 181 253", "167 139 250"),
+}
+
+
+def _vars(index: int) -> str:
+    return "".join(f"--{name}:{values[index]};" for name, values in TOKENS.items())
+
+
+# Quasar marks its colour classes !important inside a cascade layer. Only an
+# !important rule in an earlier layer can override those, hence @layer theme.
+CSS = f"""
+@font-face {{ font-family:'Inter'; font-weight:100 900; font-display:swap;
+  src:url('/static/fonts/inter-latin-wght-normal.woff2') format('woff2'); }}
+@font-face {{ font-family:'JetBrains Mono'; font-weight:100 800; font-display:swap;
+  src:url('/static/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); }}
+:root, html[data-theme=slate] {{ {_vars(1)} color-scheme:dark; }}
+html[data-theme=light] {{ {_vars(0)} color-scheme:light; }}
+html[data-theme=dark] {{ {_vars(2)} color-scheme:dark; }}
+html, body, body.body--dark, body.body--light {{
+  background:rgb(var(--canvas)); color:rgb(var(--fg)); font-family:'Inter', system-ui, sans-serif; }}
+body {{ --q-primary:rgb(var(--brand)) !important; --q-dark:rgb(var(--card)) !important;
+  --q-dark-page:rgb(var(--canvas)) !important; }}
+.font-mono, code, pre {{ font-family:'JetBrains Mono','Fira Code',ui-monospace,monospace !important; }}
+
+@layer theme {{
+  .text-red, .text-negative {{ color:rgb(var(--bad)) !important; }}
+  .text-green, .text-positive {{ color:rgb(var(--ok)) !important; }}
+  .text-orange, .text-warning {{ color:rgb(var(--warn)) !important; }}
+  .text-blue, .text-teal, .text-indigo {{ color:rgb(var(--brand)) !important; }}
+  .text-purple {{ color:rgb(var(--pool)) !important; }}
+  .text-grey, .text-gray {{ color:rgb(var(--muted)) !important; }}
+  .q-btn.bg-primary, .q-badge.bg-primary, .q-chip.bg-primary {{ color:rgb(var(--onbrand)) !important; }}
+}}
+
+.text-gray-300, .text-gray-400, .text-gray-500, .text-gray-600 {{ color:rgb(var(--muted)) !important; }}
+.bg-red-50, .bg-red-100, .bg-red-900, .dark\\:bg-red-900 {{ background-color:rgb(var(--bad) / .15) !important; }}
+.bg-green-100, .bg-green-900, .dark\\:bg-green-900 {{ background-color:rgb(var(--ok) / .15) !important; }}
+.bg-blue-50, .bg-gray-800, .dark\\:bg-gray-800 {{ background-color:rgb(var(--raised)) !important; }}
+
+.q-header, .q-drawer {{ background:rgb(var(--card)) !important; color:rgb(var(--fg)) !important;
+  border-color:rgb(var(--line)) !important; }}
+.q-card, .q-table__card {{ background:rgb(var(--card)); color:rgb(var(--fg));
+  border:1px solid rgb(var(--line)); border-radius:12px; box-shadow:none; }}
+.q-menu, .q-dialog__inner > div {{ background:rgb(var(--card)); color:rgb(var(--fg));
+  border:1px solid rgb(var(--line)); }}
+.q-table th {{ color:rgb(var(--muted)); font-weight:600; }}
+.q-table th, .q-table td, .q-table thead, .q-table tr, .q-table__bottom, .q-separator {{
+  border-color:rgb(var(--line)) !important; }}
+.q-separator {{ background:rgb(var(--line)); }}
+.q-field--outlined .q-field__control:before {{ border-color:rgb(var(--line)); }}
+.q-field--outlined .q-field__control:hover:before {{ border-color:rgb(var(--muted)); }}
+.q-field__native, .q-field__input, .q-field__prefix, .q-field__suffix {{ color:rgb(var(--fg)) !important; }}
+.q-field__label, .q-field__marginal, .q-field__bottom {{ color:rgb(var(--muted)); }}
+.q-linear-progress {{ border-radius:999px; }}
+.q-btn {{ border-radius:8px; }}
+.q-btn--round {{ border-radius:50%; }}
+.nicegui-link {{ color:rgb(var(--brand)); }}
+:focus-visible {{ outline:2px solid rgb(var(--brand)); outline-offset:2px; }}
+
+.page-container {{ padding:24px; max-width:1500px; margin:0 auto; }}
+.nav-item {{ display:flex; align-items:center; gap:.75rem; width:100%; padding:.4rem .75rem;
+  border-radius:999px; text-decoration:none; font-size:.875rem; color:rgb(var(--muted)) !important; }}
+.nav-item:hover {{ background:rgb(var(--raised)); }}
+.nav-item[aria-current=page] {{ background:rgb(var(--brand) / .15); color:rgb(var(--brand)) !important;
+  font-weight:600; }}
+.nav-group .q-item {{ min-height:40px; border-radius:8px; font-weight:600; font-size:.875rem; }}
+.nav-group .q-item__section--avatar {{ min-width:36px; }}
+html[data-theme=light] .theme-light, html[data-theme=slate] .theme-slate,
+html[data-theme=dark] .theme-dark {{ background:rgb(var(--brand)) !important; color:rgb(var(--onbrand)) !important; }}
+
+.ip-grid {{ display:grid; gap:3px; grid-template-columns:repeat(auto-fill, minmax(2.6rem, 1fr)); width:100%; }}
+.ip-cell, .ip-key {{ border:1px solid rgb(var(--line)); border-radius:6px; }}
+.ip-cell {{ height:2.25rem; display:flex; align-items:center; justify-content:center;
+  font:500 .75rem 'JetBrains Mono',ui-monospace,monospace; color:rgb(var(--muted)); }}
+.ip-key {{ display:inline-block; width:1rem; height:1rem; }}
+.ip-static {{ background:rgb(var(--brand) / .25); border-color:rgb(var(--brand)); color:rgb(var(--fg)); }}
+.ip-dhcp {{ background:rgb(var(--pool) / .22); border:2px dotted rgb(var(--pool)); color:rgb(var(--fg)); }}
+.ip-reserved {{ background:rgb(var(--warn) / .2); border:2px dashed rgb(var(--warn)); color:rgb(var(--fg)); }}
+.ip-inactive {{ background:rgb(var(--bad) / .25); border:4px double rgb(var(--bad)); color:rgb(var(--fg)); }}
+.nav-group .nicegui-expansion-content {{ gap:2px; padding:2px 0 6px 8px; }}
+@media (max-width:600px) {{ .page-container {{ padding:16px; }}
+  .page-container [class*="min-w-["] {{ min-width:100% !important; }} }}
+@media (prefers-reduced-motion: reduce) {{ * {{ transition:none !important; animation:none !important; }} }}
+"""
+
+_SHORTCUT = """<script>
+document.addEventListener('keydown', function (e) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    const box = document.querySelector('.quick-search input');
+    if (box) { e.preventDefault(); box.focus(); box.select(); }
+  }
+});
+</script>"""
+
+
+def current_theme() -> str:
+    stored = app.storage.user
+    theme = stored.get("theme")
+    if theme not in THEMES:
+        # Someone who had picked light mode before the themes existed keeps it.
+        theme = "light" if stored.get("dark_mode") is False else DEFAULT_THEME
+    return theme
+
+
+def apply_theme():
+    """Style the current page. Returns the dark-mode element the switcher drives."""
+    theme = current_theme()
+    ui.add_head_html(f"<script>document.documentElement.dataset.theme='{theme}'</script>" + _SHORTCUT)
+    ui.add_css(CSS)
+    return ui.dark_mode(theme != "light")
+
+
+def theme_switcher(dark) -> None:
+    def choose(name: str) -> None:
+        app.storage.user["theme"] = name
+        dark.value = name != "light"
+        ui.run_javascript(f"document.documentElement.dataset.theme='{name}'")
+
+    with ui.row().classes("items-center gap-0 no-wrap").props('role=group aria-label="Theme"'):
+        for name, icon in THEMES.items():
+            button = ui.button(icon=icon, color=None, on_click=lambda n=name: choose(n))
+            button.props(f'flat dense aria-label="{name.title()} theme"').classes(f"theme-{name} px-2")
+            button.tooltip(f"{name.title()} theme")
