@@ -4,19 +4,13 @@ The **Docs** tab is an internal knowledge base for your home lab. Write and orga
 
 ## Accessing the Docs Tab
 
-Click **Docs** in the top navigation bar, or navigate to `/docs`.
+Open **Notes & Docs → Docs** in the side menu, or navigate to `/docs`.
 
-## Article List
+## Layout
 
-The main view shows all articles sorted by last updated, with each card displaying:
+A sidebar lists the articles grouped by category, with the **New Article** and **New from Template** buttons above them. The open article is shown beside it. With no article open, the page lists all articles sorted by last updated, each with its category badge, title and the first 150 characters of the body.
 
-- **Category badge** — color-coded (How To, Troubleshooting, Runbook, General)
-- **Title** — clickable to open the full article
-- **Preview** — first 150 characters of the article body
-
-### Filtering by Category
-
-Use the **Category** dropdown to filter articles:
+### Categories
 
 | Category | Color | Use For |
 |----------|-------|---------|
@@ -40,21 +34,14 @@ Click **New Article** to open a full-screen editor with:
 
 Click **New from Template** to create an article pre-filled with a structured template. Templates provide a starting framework so you don't have to start from scratch. Available templates are defined in the system and cover common documentation patterns.
 
-## Article Detail Page
+## Reading and Editing an Article
 
-Clicking an article navigates to `/docs/{id}`, which provides:
+Selecting an article navigates to `/docs/{id}`. A switch at the top of the article changes between:
 
-### View Tab
-- Full rendered Markdown content
-- Category badge and title
+- **Preview** — the rendered Markdown. It shows unsaved edits.
+- **Edit** — change the title and body, then click **Save Changes**
 
-### Edit Tab
-- Edit the title and body
-- Save changes in place
-
-### Actions
-- **Back arrow** — return to the article list
-- **Delete** — permanently remove the article (no confirmation undo)
+**Delete** removes the article permanently, after a confirmation.
 
 ## Article Data Model
 

@@ -1,14 +1,14 @@
 # Telephony Tab
 
-The **Telephony** tab is a full PSTN number management system for tracking phone numbers, DID ranges, extensions, and customer assignments. It's accessed via the **Telephony** dropdown in the navigation bar.
+The **Telephony** tab is a full PSTN number management system for tracking phone numbers, DID ranges, extensions, and customer assignments. Open **Telephony** in the side menu.
 
 ## Menu Structure
 
-The Telephony dropdown contains:
+The Telephony group contains:
 
 | Menu Item | Route | Purpose |
 |-----------|-------|---------|
-| Dashboard | `/pstn` | Overview with stats and recent numbers |
+| Telephony Dashboard | `/pstn` | Overview with stats and recent numbers |
 | Number Ranges | `/pstn/ranges` | Manage blocks of phone numbers |
 | Phone Numbers | `/pstn/numbers` | Individual number management |
 | Customers | `/pstn/customers` | Customer/tenant tracking |

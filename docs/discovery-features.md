@@ -1,6 +1,6 @@
 # Discovery Features
 
-The Discovery dropdown menu provides all network scanning and device discovery tools available in the Home Lab Manager.
+The **Discovery** group in the side menu provides the network scanning and device discovery tools available in the Home Lab Manager.
 
 ---
 
@@ -11,7 +11,6 @@ The Discovery dropdown menu provides all network scanning and device discovery t
 | UniFi Sync (Local) | `/unifi` | Pull data from your local UniFi controller |
 | Site Manager (Cloud) | `/site-manager` | Cloud API for cross-site UniFi overview |
 | Firewall Rules | `/firewall` | View firewall policies from the UDM SE |
-| DHCP Leases | `/dhcp-leases` | View active DHCP leases and static clients |
 | SNMP Discovery | `/snmp` | Query devices for system info via SNMP |
 | Nmap Scanner | `/nmap` | Run nmap commands with GUI interface |
 | Ping Scan | `/ping-scan` | Fast ICMP host discovery using fping/ping |
@@ -94,7 +93,7 @@ See [Firewall Rule Viewer](firewall-viewer) for full documentation.
 
 **Purpose:** See active DHCP leases and statically assigned clients on your UniFi network.
 
-**Access:** Discovery → DHCP Leases, or `/dhcp-leases`
+**Access:** IPAM → DHCP Leases, or `/dhcp-leases`
 
 **Data source:** Legacy controller API `GET /proxy/network/api/s/default/stat/sta` — the Integration API has no lease endpoint, and `stat/dhcpd` is not exposed on this firmware.
 

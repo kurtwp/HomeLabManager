@@ -1,10 +1,127 @@
 """IPv4/IPv6 subnet calculator page."""
 
 import ipaddress
+import itertools
 
 from nicegui import ui
 
 from app.pages.layout import page_layout
+
+
+def host_range(network):
+    """(first host, last host, usable count), without listing every address."""
+    first, last, total = network.network_address, network.broadcast_address, network.num_addresses
+    if total <= 2:  # point-to-point link or single host: nothing to set aside
+        return first, last, total
+    if network.version == 6:  # IPv6 has no broadcast address; only the first is reserved
+        return first + 1, last, total - 1
+    return first + 1, last - 1, total - 2
+
+
+def describe(network) -> list[tuple[str, str]]:
+    """The calculator's readout for a network."""
+    is_v6 = network.version == 6
+    first, last, usable = host_range(network)
+    if is_v6:
+        broadcast = "N/A (IPv6)"
+    elif network.prefixlen >= 31:
+        broadcast = "None (point-to-point or host)"
+    else:
+        broadcast = str(network.broadcast_address)
+    data = [
+        ("Network Address", f"{network.network_address}/{network.prefixlen}"),
+        ("Broadcast Address", broadcast),
+        ("Subnet Mask", str(network.netmask)),
+        ("Wildcard Mask", str(network.hostmask)),
+        ("Usable Host Range", str(first) if first == last else f"{first} – {last}"),
+        ("Usable Hosts", f"{usable:,}"),
+        ("Total Addresses", f"{network.num_addresses:,}"),
+    ]
+    if not is_v6:
+        first_octet = int(str(network.network_address).split(".")[0])
+        if first_octet < 128:
+            net_class = "A"
+        elif first_octet < 192:
+            net_class = "B"
+        elif first_octet < 224:
+            net_class = "C"
+        elif first_octet < 240:
+            net_class = "D (Multicast)"
+        else:
+            net_class = "E (Reserved)"
+        data.append(("Network Class", net_class))
+        data.append(("Private", "Yes" if network.is_private else "No"))
+    return data
+
+
+def _subnet_calculator():
+    """Results that follow the address and prefix as they change."""
+    with ui.card().classes("w-full"):
+        ui.label("Subnet Calculator").classes("text-xl font-semibold")
+        with ui.row().classes("w-full items-center gap-4"):
+            cidr_input = ui.input("CIDR Notation", value="192.168.1.0/24",
+                                  placeholder="e.g. 192.168.1.0/24 or 2001:db8::/32") \
+                .props("outlined dense").classes("w-80 font-mono")
+            slider = ui.slider(min=0, max=32, value=24).props('label snap aria-label="CIDR prefix"') \
+                .classes("flex-1 min-w-[200px]")
+            prefix_label = ui.label("/24").classes("font-mono text-lg w-12")
+
+    def parsed():
+        try:
+            return ipaddress.ip_network((cidr_input.value or "").strip(), strict=False)
+        except ValueError:
+            return None
+
+    @ui.refreshable
+    def results():
+        network = parsed()
+        if network is None:
+            ui.label("Enter an address with a prefix, such as 192.168.1.0/24.").classes("text-red")
+            return
+        with ui.element("div").classes("card-grid"):
+            for title, value in describe(network):
+                with ui.card().classes("min-w-0 gap-1"):
+                    with ui.row().classes("w-full justify-between items-center no-wrap"):
+                        ui.label(title).classes("text-sm text-gray-500")
+                        ui.button(icon="content_copy", on_click=lambda v=value: ui.clipboard.write(v)) \
+                            .props(f'flat round dense size=sm aria-label="Copy {title}"')
+                    ui.label(value).classes("font-mono text-lg font-semibold break-all")
+        if network.version == 4:
+            _bits(cidr_input.value.strip().split("/")[0], network.prefixlen)
+
+    def from_text():
+        network = parsed()
+        if network is not None:
+            slider.props(f"max={network.max_prefixlen}")
+            slider.value = network.prefixlen
+            prefix_label.text = f"/{network.prefixlen}"
+        results.refresh()
+
+    def from_slider():
+        address = (cidr_input.value or "").strip().split("/")[0]
+        if parsed() is not None and slider.value != parsed().prefixlen:
+            cidr_input.value = f"{address}/{int(slider.value)}"
+
+    cidr_input.on_value_change(from_text)
+    slider.on_value_change(from_slider)
+    results()
+
+
+def _bits(address: str, prefix: int):
+    """The address in binary, with network and host bits marked."""
+    octets = str(ipaddress.ip_address(address)).split(".")
+    with ui.card().classes("w-full"):
+        ui.label("Binary breakdown").classes("text-lg font-semibold")
+        ui.label(f"{prefix} network bits (solid) · {32 - prefix} host bits (dashed)") \
+            .classes("text-xs text-gray-500")
+        with ui.element("div").classes("w-full grid grid-cols-2 lg:grid-cols-4 gap-3"):
+            for i, octet in enumerate(octets):
+                with ui.column().classes("items-center gap-1 min-w-0"):
+                    with ui.element("div").classes("w-full grid grid-cols-8 gap-0.5"):
+                        for j, bit in enumerate(f"{int(octet):08b}"):
+                            with ui.element("div").classes("bit bit-net" if i * 8 + j < prefix else "bit"):
+                                ui.label(bit)
+                    ui.label(octet).classes("font-mono text-xs text-gray-500")
 
 
 def render_calculator():
@@ -23,88 +140,7 @@ def render_calculator():
         with ui.tab_panels(tabs, value=calc_tab).classes("w-full"):
             # --- Subnet Calculator ---
             with ui.tab_panel(calc_tab):
-                with ui.card().classes("w-full"):
-                    ui.label("Subnet Calculator").classes("text-xl font-semibold mb-2")
-                    ui.label("Enter a CIDR notation to calculate subnet details.").classes(
-                        "text-sm text-gray-500 mb-4"
-                    )
-
-                    cidr_input = ui.input(
-                        "CIDR Notation",
-                        placeholder="e.g. 192.168.1.0/24 or 2001:db8::/32",
-                    ).classes("w-96")
-
-                    calc_results = ui.column().classes("w-full mt-4")
-
-                    def calculate_subnet():
-                        calc_results.clear()
-                        with calc_results:
-                            try:
-                                network = ipaddress.ip_network(cidr_input.value, strict=False)
-                            except (ValueError, TypeError) as e:
-                                ui.label(f"Invalid CIDR: {e}").classes("text-red")
-                                return
-
-                            is_v6 = isinstance(network, ipaddress.IPv6Network)
-
-                            with ui.card().classes("w-full bg-blue-50 dark:bg-gray-800"):
-                                ui.label("Results").classes("text-lg font-semibold mb-2")
-
-                                data = [
-                                    ("Network Address", str(network.network_address)),
-                                    ("Broadcast Address", str(network.broadcast_address) if not is_v6 else "N/A (IPv6)"),
-                                    ("Netmask", str(network.netmask)),
-                                    ("Host Mask", str(network.hostmask)),
-                                    ("Prefix Length", f"/{network.prefixlen}"),
-                                    ("Total Addresses", f"{network.num_addresses:,}"),
-                                ]
-
-                                if not is_v6:
-                                    hosts = list(network.hosts())
-                                    if hosts:
-                                        data.append(("First Host", str(hosts[0])))
-                                        data.append(("Last Host", str(hosts[-1])))
-                                        data.append(("Usable Hosts", f"{len(hosts):,}"))
-                                    else:
-                                        data.append(("Usable Hosts", "0 (point-to-point or host)"))
-                                else:
-                                    # For IPv6, don't enumerate all hosts
-                                    total = network.num_addresses
-                                    if total > 2:
-                                        first_host = network.network_address + 1
-                                        last_host = network.broadcast_address - 1
-                                        data.append(("First Host", str(first_host)))
-                                        data.append(("Last Host", str(last_host)))
-                                        data.append(("Usable Hosts", f"{total - 2:,}"))
-
-                                # Network class (IPv4 only)
-                                if not is_v6:
-                                    first_octet = int(str(network.network_address).split(".")[0])
-                                    if first_octet < 128:
-                                        net_class = "A"
-                                    elif first_octet < 192:
-                                        net_class = "B"
-                                    elif first_octet < 224:
-                                        net_class = "C"
-                                    elif first_octet < 240:
-                                        net_class = "D (Multicast)"
-                                    else:
-                                        net_class = "E (Reserved)"
-                                    data.append(("Network Class", net_class))
-                                    data.append(("Private", "Yes" if network.is_private else "No"))
-
-                                columns = [
-                                    {"name": "property", "label": "Property", "field": "property", "align": "left"},
-                                    {"name": "value", "label": "Value", "field": "value", "align": "left"},
-                                ]
-                                rows = [{"property": k, "value": v} for k, v in data]
-                                ui.table(columns=columns, rows=rows, row_key="property").classes(
-                                    "w-full"
-                                ).props("flat dense hide-header")
-
-                    ui.button("Calculate", on_click=calculate_subnet).props(
-                        "color=primary icon=calculate"
-                    ).classes("mt-2")
+                _subnet_calculator()
 
             # --- Subnet Splitter ---
             with ui.tab_panel(split_tab):
@@ -144,17 +180,15 @@ def render_calculator():
                                 ).classes("text-red")
                                 return
 
-                            try:
-                                subnets = list(network.subnets(new_prefix=new_prefix))
-                            except ValueError as e:
-                                ui.label(f"Error: {e}").classes("text-red")
+                            if new_prefix > network.max_prefixlen:
+                                ui.label(f"Prefix can be at most /{network.max_prefixlen}").classes("text-red")
                                 return
-
-                            if len(subnets) > 256:
+                            count = 2 ** (new_prefix - network.prefixlen)
+                            if count > 256:
                                 ui.label(
-                                    f"Too many subnets ({len(subnets)}). Showing first 256."
+                                    f"Too many subnets ({count:,}). Showing first 256."
                                 ).classes("text-orange mb-2")
-                                subnets = subnets[:256]
+                            subnets = list(itertools.islice(network.subnets(new_prefix=new_prefix), 256))
 
                             ui.label(f"Split into {len(subnets)} subnets:").classes(
                                 "text-lg font-semibold mb-2"
@@ -168,12 +202,12 @@ def render_calculator():
                             ]
                             rows = []
                             for subnet in subnets:
-                                hosts = list(subnet.hosts())
+                                first, last, usable = host_range(subnet)
                                 rows.append({
                                     "subnet": str(subnet),
-                                    "first": str(hosts[0]) if hosts else "—",
-                                    "last": str(hosts[-1]) if hosts else "—",
-                                    "hosts": len(hosts),
+                                    "first": str(first),
+                                    "last": str(last),
+                                    "hosts": f"{usable:,}",
                                 })
 
                             ui.table(columns=columns, rows=rows, row_key="subnet").classes(

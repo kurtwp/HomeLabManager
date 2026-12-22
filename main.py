@@ -104,8 +104,7 @@ def networks_page():
 
 @ui.page("/networks/{network_id}")
 def network_detail_page(network_id: int):
-    from app.pages.network_detail import render_network_detail
-    render_network_detail(network_id)
+    render_networks(network_id)
 
 
 @ui.page("/devices")

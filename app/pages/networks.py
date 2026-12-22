@@ -8,19 +8,19 @@ from app.models.network import Network
 from app.services.network_service import (
     create_network,
     get_all_networks,
-    get_network_by_id,
-    update_network,
     delete_network,
     get_network_utilization,
 )
 from app.services.scanner import scan_network
 from app.utils.validators import is_valid_cidr, is_valid_vlan_id
+from app.pages.components import bar, tag_chip
 from app.pages.layout import page_layout
+from app.pages.network_detail import render_detail_panel
 from app.services.permissions import admin_only
 
 
-def render_networks():
-    """Render the networks management page."""
+def render_networks(selected_id: int | None = None):
+    """Render the networks workspace: the list beside the selected network."""
     page_layout()
 
     session = get_session()
@@ -36,28 +36,36 @@ def render_networks():
                     "color=red icon=delete_sweep outline"
                 )
 
-        ui.separator().classes("my-4")
-
-        # Filter controls
         all_tags = session.query(Tag).order_by(Tag.name).all()
         tag_options = {0: "All Tags"}
         tag_options.update({t.id: t.name for t in all_tags})
 
-        with ui.row().classes("w-full gap-2 items-center"):
-            tag_filter = ui.select(
-                tag_options, value=0, label="Filter by Tag"
-            ).classes("w-44")
-            ui.button("Filter", on_click=lambda: refresh_networks()).props("flat")
+        if selected_id is None:
+            first = get_all_networks(session)
+            selected_id = first[0].id if first else None
 
-        # Network list
-        networks_container = ui.column().classes("w-full gap-3 mt-2")
+        with ui.element("div").classes("split"):
+            with ui.column().classes("w-full gap-2 min-w-0"):
+                text_filter = ui.input(placeholder="Filter subnets", on_change=lambda: refresh_networks()) \
+                    .props('dense outlined clearable aria-label="Filter subnets"').classes("w-full")
+                tag_filter = ui.select(tag_options, value=0, label="Filter by Tag",
+                                       on_change=lambda: refresh_networks()) \
+                    .props("dense outlined").classes("w-full")
+                networks_container = ui.column().classes("w-full gap-2")
+            detail = ui.column().classes("w-full min-w-0")
 
         def refresh_networks():
             networks_container.clear()
             networks = get_all_networks(session)
-            # Apply tag filter
+            # Apply tag and text filters
             if tag_filter.value and tag_filter.value != 0:
                 networks = [n for n in networks if any(t.id == tag_filter.value for t in n.tags)]
+            needle = (text_filter.value or "").lower()
+            if needle:
+                networks = [
+                    n for n in networks
+                    if needle in f"{n.name} {n.cidr} vlan {n.vlan_id} {n.gateway} {n.description}".lower()
+                ]
             with networks_container:
                 if not networks:
                     ui.label("No networks found.").classes("text-gray-500")
@@ -65,53 +73,28 @@ def render_networks():
 
                 for net in networks:
                     util = get_network_utilization(session, net.id)
-                    with ui.card().classes("w-full"):
-                        with ui.row().classes("w-full items-center justify-between"):
-                            with ui.column().classes("gap-1"):
-                                with ui.row().classes("items-center gap-2"):
-                                    ui.label(net.name).classes("text-lg font-semibold")
-                                    if net.vlan_id:
-                                        ui.badge(f"VLAN {net.vlan_id}").props(
-                                            "color=blue outline"
-                                        )
-                                    # Tag chips
-                                    for tag in net.tags:
-                                        ui.html(
-                                            f'<span style="font-size:0.65rem; padding:1px 8px; '
-                                            f'border-radius:10px; background:{tag.color}20; '
-                                            f'color:{tag.color}; border:1px solid {tag.color}40; '
-                                            f'font-weight:500;">{tag.name}</span>'
-                                        )
-                                ui.label(net.cidr).classes("font-mono text-sm")
-                                if net.description:
-                                    ui.label(net.description).classes(
-                                        "text-sm text-gray-500"
-                                    )
+                    percent = util.get("utilization_percent", 0)
+                    with ui.link(target=f"/networks/{net.id}").classes("subnet-card") as card:
+                        with ui.row().classes("w-full justify-between items-center no-wrap"):
+                            ui.label(net.cidr).classes("font-mono text-sm font-semibold")
+                            if net.vlan_id:
+                                ui.badge(f"VLAN {net.vlan_id}").props("color=blue outline")
+                        ui.label(net.name).classes("text-sm font-medium")
+                        if net.description:
+                            ui.label(net.description).classes("text-xs text-gray-500")
+                        if net.tags:
+                            with ui.row().classes("gap-1"):
+                                for tag in net.tags:
+                                    tag_chip(tag)
+                        with ui.row().classes("w-full justify-between text-xs text-gray-500"):
+                            ui.label(f"gw {net.gateway}" if net.gateway else "").classes("font-mono")
+                            ui.label(f"{util.get('used', 0)}/{util.get('total', 0)} · {percent}%")
+                        bar(percent, f"{net.name} utilization")
+                    if net.id == selected_id:
+                        card.props("aria-current=page")
 
-                            with ui.row().classes("items-center gap-2"):
-                                # Utilization
-                                with ui.column().classes("items-center gap-0"):
-                                    ui.label(
-                                        f"{util.get('utilization_percent', 0)}%"
-                                    ).classes("text-sm font-bold")
-                                    ui.label(
-                                        f"{util.get('used', 0)}/{util.get('total', 0)} IPs"
-                                    ).classes("text-xs text-gray-500")
-
-                                ui.button(
-                                    icon="radar",
-                                    on_click=lambda n=net: run_scan(n.id),
-                                ).props("flat round").tooltip("Scan network")
-                                ui.button(
-                                    icon="visibility",
-                                    on_click=lambda n=net: ui.navigate.to(
-                                        f"/networks/{n.id}"
-                                    ),
-                                ).props("flat round").tooltip("View details")
-                                ui.button(
-                                    icon="delete",
-                                    on_click=lambda n=net: confirm_delete(n),
-                                ).props("flat round color=red").tooltip("Delete")
+        def refresh_all():
+            ui.navigate.to(f"/networks/{selected_id}" if selected_id else "/networks")
 
         @admin_only
         def run_scan(network_id: int):
@@ -123,7 +106,7 @@ def render_networks():
                     f"{result.hosts_added} added, {result.hosts_removed} marked inactive",
                     type="positive",
                 )
-                refresh_networks()
+                refresh_all()
             except Exception as e:
                 ui.notify(f"Scan failed: {e}", type="negative")
 
@@ -140,8 +123,7 @@ def render_networks():
                         on_click=lambda: (
                             delete_network(session, net.id),
                             confirm.close(),
-                            refresh_networks(),
-                            ui.notify("Network deleted", type="warning"),
+                            ui.navigate.to("/networks"),
                         ),
                     ).props("color=red")
             confirm.open()
@@ -168,10 +150,15 @@ def render_networks():
             session.query(IPAddress).delete()
             session.query(Network).delete()
             session.commit()
-            refresh_networks()
             ui.notify(f"Deleted {count} networks and all IPs", type="warning")
+            ui.navigate.to("/networks")
 
         refresh_networks()
+        with detail:
+            if selected_id is None:
+                ui.label("Add a network to see its addresses here.").classes("text-gray-500")
+            else:
+                render_detail_panel(selected_id, run_scan, confirm_delete)
 
     # Add network dialog
     with ui.dialog() as add_dialog, ui.card().classes("w-96"):
@@ -225,7 +212,7 @@ def render_networks():
                 )
                 ui.notify("Network created!", type="positive")
                 add_dialog.close()
-                refresh_networks()
+                refresh_all()
             except Exception as e:
                 ui.notify(f"Error: {e}", type="negative")
 

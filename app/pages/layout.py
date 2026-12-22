@@ -1,14 +1,210 @@
-"""Shared page layout with navigation."""
+"""Shared page layout: header, quick search, theme switcher and side navigation."""
 
-from nicegui import ui
+from urllib.parse import quote
 
-from app.services.permissions import can_write
+from nicegui import context, ui
+
+from app.pages.theme import apply_theme, theme_switcher
+from app.services.permissions import ADMIN_ONLY_PATHS, can_write
 
 
 def is_admin() -> bool:
     """Check if the current user has admin role."""
     from nicegui import app
     return app.storage.user.get("role") == "admin"
+
+
+DASHBOARD = ("/", "dashboard", "Dashboard")
+
+# (group, icon, [(path, icon, label), ...])
+NAVIGATION = [
+    ("IPAM", "account_tree", [
+        ("/networks", "lan", "Networks"),
+        ("/ips", "tag", "IP Addresses"),
+        ("/dhcp-leases", "schedule", "DHCP Leases"),
+        ("/calculator", "calculate", "Calculator"),
+    ]),
+    ("Devices", "dns", [
+        ("/devices", "devices", "All Devices"),
+        ("/device-types", "category", "Device Types"),
+        ("/locations", "place", "Locations"),
+        ("/tags", "sell", "Tags"),
+        ("/custom-fields", "tune", "Custom Fields"),
+        ("/mac-watchlist", "visibility", "MAC Watchlist"),
+        ("/firmware", "system_update", "Firmware Tracker"),
+    ]),
+    ("Discovery", "radar", [
+        ("/unifi", "sync", "UniFi Sync (Local)"),
+        ("/site-manager", "cloud", "Site Manager (Cloud)"),
+        ("/firewall", "security", "Firewall Rules"),
+        ("/snmp", "settings_ethernet", "SNMP Discovery"),
+        ("/nmap", "travel_explore", "Nmap Scanner"),
+        ("/ping-scan", "network_ping", "Ping Scan"),
+        ("/scheduler", "event_repeat", "Scheduled Scans"),
+    ]),
+    ("Monitoring", "monitor_heart", [
+        ("/uptime", "timeline", "Uptime Monitor"),
+        ("/port-monitor", "cable", "Port Monitor"),
+        ("/ssl-tracker", "verified_user", "SSL Certificates"),
+        ("/domain-tracker", "public", "Domain Tracker"),
+    ]),
+    ("Notes & Docs", "description", [
+        ("/docs", "article", "Docs"),
+        ("/archived-notes", "inventory_2", "Archived Notes"),
+        ("/help", "help", "Help"),
+    ]),
+    ("Telephony", "call", [
+        ("/pstn", "space_dashboard", "Telephony Dashboard"),
+        ("/pstn/ranges", "dialpad", "Number Ranges"),
+        ("/pstn/numbers", "phone", "Phone Numbers"),
+        ("/pstn/customers", "people", "Customers"),
+        ("/pstn/import", "upload", "Bulk Import"),
+        ("/pstn/export", "download", "Export"),
+        ("/pstn/audit", "fact_check", "Audit Trail"),
+    ]),
+    ("Data", "folder", [
+        ("/reports", "bar_chart", "Reports"),
+        ("/import-export", "import_export", "Import/Export"),
+        ("/inventory-export", "table_view", "Inventory Export"),
+        ("/history", "history", "History"),
+    ]),
+    ("Admin", "admin_panel_settings", [
+        ("/users", "manage_accounts", "Users"),
+        ("/notifications", "notifications", "Notifications"),
+        ("/webhook-triggers", "webhook", "Webhook Triggers"),
+        ("/settings", "settings", "Settings"),
+        ("/backup", "backup", "Backup & Restore"),
+    ]),
+]
+
+
+def visible_navigation(admin: bool):
+    """The menu for this visitor: viewers don't see links to admin-only pages."""
+    return [
+        (group, icon, [item for item in items if admin or item[0] not in ADMIN_ONLY_PATHS])
+        for group, icon, items in NAVIGATION
+    ]
+
+
+def active_path(path: str) -> str:
+    """The menu entry to highlight: the longest one the current path sits under."""
+    matches = [
+        item[0] for _, _, items in NAVIGATION for item in items
+        if path == item[0] or path.startswith(item[0] + "/")
+    ]
+    return max(matches, key=len, default="/" if path == "/" else "")
+
+
+def _current_path() -> str:
+    try:
+        return context.client.request.url.path
+    except (AttributeError, RuntimeError):
+        return ""
+
+
+def _nav_link(path: str, icon: str, label: str, active: str):
+    with ui.link(target=path).classes("nav-item") as link:
+        ui.icon(icon).classes("text-lg")
+        ui.label(label)
+    if path == active:
+        link.props("aria-current=page")
+
+
+def _device_type_links():
+    """Shortcuts to the device types that have devices."""
+    from app.database.db import get_session
+    from app.services.device_service import get_device_type_counts
+
+    with get_session() as session:
+        types, untyped = get_device_type_counts(session)
+        entries = [(f"type_{dt.id}", f"{dt.name} ({count})") for dt, count in types]
+    if untyped:
+        entries.append(("unclassified", f"Unclassified ({untyped})"))
+    for category, label in entries:
+        with ui.link(target=f"/devices?category={category}").classes("nav-item pl-10"):
+            ui.label(label)
+
+
+def _drawer(admin: bool):
+    active = active_path(_current_path())
+    with ui.left_drawer(value=None, bordered=True).props("width=250 breakpoint=1000") \
+            .classes("p-2 gap-1") as drawer:
+        _nav_link(*DASHBOARD, active)
+        for group, group_icon, items in visible_navigation(admin):
+            is_open = any(item[0] == active for item in items)
+            with ui.expansion(group, icon=group_icon, value=is_open).props("dense").classes("w-full nav-group"):
+                for item in items:
+                    _nav_link(*item, active)
+                    if item[0] == "/devices":
+                        _device_type_links()
+    return drawer
+
+
+def _search_results(query: str) -> list[tuple[str, str, str]]:
+    """(title, detail, url) for the quick-search dropdown."""
+    from app.database.db import get_session
+    from app.services.search_service import global_search
+
+    with get_session() as session:
+        found = global_search(session, query)
+        hits = [(n.name, n.cidr, f"/networks/{n.id}") for n in found["networks"][:3]]
+        hits += [(i.hostname or i.address, i.address, f"/ips/{i.id}") for i in found["ip_addresses"][:5]]
+        hits += [(d.name, d.mac_address or "Device", f"/devices/{d.id}") for d in found["devices"][:4]]
+        hits += [(d.title, "Doc", f"/docs/{d.id}") for d in found["documentation"][:3]]
+    return hits
+
+
+def _quick_search():
+    with ui.element("div").classes("quick-search flex-[4] max-w-xl min-w-0"):
+        box = ui.input(placeholder="Search IP, hostname or MAC") \
+            .props('outlined dense clearable debounce=250 aria-label="Quick search"').classes("w-full")
+        with box.add_slot("prepend"):
+            ui.icon("search")
+        with box.add_slot("append"):
+            ui.label("Ctrl K").classes("max-md:!hidden font-mono text-[11px]")
+        menu = ui.menu().props("no-focus no-parent-event no-refocus fit").classes("max-h-96")
+
+    def all_results():
+        query = (box.value or "").strip()
+        if query:
+            ui.navigate.to(f"/search?q={quote(query)}")
+
+    def update():
+        menu.clear()
+        query = (box.value or "").strip()
+        if len(query) < 2:
+            menu.close()
+            return
+        with menu:
+            for title, detail, url in _search_results(query):
+                with ui.menu_item(on_click=lambda u=url: ui.navigate.to(u)):
+                    with ui.column().classes("gap-0"):
+                        ui.label(title).classes("text-sm font-medium")
+                        ui.label(detail).classes("font-mono text-xs text-gray-500")
+            ui.menu_item("All results", all_results)
+        menu.open()
+
+    box.on_value_change(update)
+    box.on("keydown.enter", all_results)
+
+
+def _monitor_status():
+    """A header badge for enabled monitors that are down."""
+    from app.database.db import get_session
+    from app.models.uptime_monitor import MonitoredHost
+
+    with get_session() as session:
+        monitors = session.query(MonitoredHost.current_status) \
+            .filter(MonitoredHost.is_enabled == True).all()  # noqa: E712
+    if not monitors:
+        return
+    down = sum(status == "down" for (status,) in monitors)
+    colour = "text-red" if down else "text-green"
+    text = f"{down} down" if down else "All up"
+    with ui.link(target="/uptime").classes("no-underline").props(f'aria-label="Monitors: {text}"'):
+        with ui.row().classes(f"items-center gap-1 no-wrap {colour}"):
+            ui.icon("error" if down else "check_circle").classes("text-lg")
+            ui.label(text).classes("max-sm:!hidden text-xs font-semibold whitespace-nowrap")
 
 
 def page_layout(title: str = "Home Lab Manager"):
@@ -21,158 +217,30 @@ def page_layout(title: str = "Home Lab Manager"):
         ui.navigate.to("/login")
         return
 
-    admin = can_write()  # viewers don't see links to admin-only pages
+    dark = apply_theme()
+    drawer = _drawer(can_write())
 
-    # Persist dark mode preference per user using NiceGUI's storage
-    is_dark = app.storage.user.get("dark_mode", True)
-    dark = ui.dark_mode(is_dark)
+    with ui.header(elevated=False).classes("items-center gap-3 px-3 py-2 no-wrap border-b"):
+        ui.button(icon="menu", color=None, on_click=drawer.toggle) \
+            .props('flat round dense aria-label="Show or hide navigation"')
+        with ui.link(target="/").classes("no-underline"):
+            with ui.row().classes("items-center gap-2 no-wrap"):
+                ui.icon("lan").classes("text-2xl")
+                ui.label("Home Lab Manager").classes("max-lg:!hidden text-base font-bold whitespace-nowrap")
+        ui.space().classes("max-md:!hidden")
+        _quick_search()
+        ui.space().classes("max-md:!hidden")
+        theme_switcher(dark)
+        _monitor_status()
 
-    # Prevent white flash in Firefox — set background on <html> before page renders
-    bg_color = "#1a1a2e" if is_dark else "#f5f5f5"
-    ui.add_head_html(f'<style>html{{background:{bg_color};transition:none}}</style>')
+        # Logout button (only shown when auth is enabled)
+        if is_auth_enabled():
+            def do_logout():
+                app.storage.user["authenticated"] = False
+                app.storage.user["username"] = ""
+                app.storage.user["role"] = ""
+                ui.navigate.to("/login")
 
-    ui.add_css("""
-        .nav-link { color: white !important; text-decoration: none; font-size: 1.1rem; font-weight: 400; }
-        .nav-link:hover { opacity: 0.8; }
-        .page-container { padding: 24px; max-width: 1400px; margin: 0 auto; animation: fadeIn 0.15s ease-in; }
-        body.body--dark .q-card { background: #1e1e1e; }
-        body.body--dark .q-table { background: #1e1e1e; }
-        body.body--dark { background: #1a1a2e; }
-        body.body--light { background: #f5f5f5; }
-        .q-btn--flat.nav-btn { font-size: 1.1rem !important; font-weight: 400 !important; text-transform: none !important; }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-    """)
-
-    with ui.header().classes("bg-primary items-center justify-between px-6 py-3"):
-        with ui.row().classes("items-center gap-4"):
-            ui.icon("lan").classes("text-3xl")
-            ui.link("Home Lab Manager", "/").classes("nav-link text-2xl font-bold")
-
-        with ui.row().classes("items-center gap-4"):
-            ui.link("Dashboard", "/").classes("nav-link")
-            ui.link("Networks", "/networks").classes("nav-link")
-
-            # Discovery dropdown (UniFi, SNMP, Nmap, Ping, Scheduler)
-            with ui.button("Discovery").props("flat color=white no-caps").classes("nav-btn"):
-                with ui.menu():
-                    if admin:
-                        ui.menu_item("UniFi Sync (Local)", lambda: ui.navigate.to("/unifi"))
-                    ui.menu_item("Site Manager (Cloud)", lambda: ui.navigate.to("/site-manager"))
-                    ui.separator()
-                    ui.menu_item("Firewall Rules", lambda: ui.navigate.to("/firewall"))
-                    ui.menu_item("DHCP Leases", lambda: ui.navigate.to("/dhcp-leases"))
-                    ui.separator()
-                    if admin:
-                        ui.menu_item("SNMP Discovery", lambda: ui.navigate.to("/snmp"))
-                    if admin:
-                        ui.menu_item("Nmap Scanner", lambda: ui.navigate.to("/nmap"))
-                    if admin:
-                        ui.menu_item("Ping Scan", lambda: ui.navigate.to("/ping-scan"))
-                    ui.separator()
-                    ui.menu_item("Scheduled Scans", lambda: ui.navigate.to("/scheduler"))
-
-            # Monitor dropdown
-            with ui.button("Monitor").props("flat color=white no-caps").classes("nav-btn"):
-                with ui.menu():
-                    ui.menu_item("Uptime Monitor", lambda: ui.navigate.to("/uptime"))
-                    ui.menu_item("Port Monitor", lambda: ui.navigate.to("/port-monitor"))
-                    ui.menu_item("SSL Certificates", lambda: ui.navigate.to("/ssl-tracker"))
-                    ui.menu_item("Domain Tracker", lambda: ui.navigate.to("/domain-tracker"))
-                    ui.menu_item("Firmware Tracker", lambda: ui.navigate.to("/firmware"))
-
-            # Devices dropdown — dynamically shows types that have devices
-            with ui.button("Devices").props("flat color=white no-caps").classes("nav-btn"):
-                with ui.menu():
-                    ui.menu_item("All Devices", lambda: ui.navigate.to("/devices"))
-                    ui.separator()
-
-                    from app.database.db import get_session
-                    from app.services.device_service import get_device_type_counts
-                    with get_session() as _s:
-                        _types_with_counts, _untyped = get_device_type_counts(_s)
-                        for dt, count in _types_with_counts:
-                            ui.menu_item(
-                                f"{dt.name} ({count})",
-                                lambda d=dt: ui.navigate.to(f"/devices?category=type_{d.id}"),
-                            )
-                        if _untyped:
-                            ui.menu_item(f"Unclassified ({_untyped})", lambda: ui.navigate.to("/devices?category=unclassified"))
-
-                    ui.separator()
-                    ui.menu_item("Manage Device Types", lambda: ui.navigate.to("/device-types"))
-
-            ui.link("IPs", "/ips").classes("nav-link")
-            ui.link("Docs", "/docs").classes("nav-link")
-
-            # Telephony dropdown
-            with ui.button("Telephony").props("flat color=white no-caps").classes("nav-btn"):
-                with ui.menu():
-                    ui.menu_item("Dashboard", lambda: ui.navigate.to("/pstn"))
-                    ui.menu_item("Number Ranges", lambda: ui.navigate.to("/pstn/ranges"))
-                    ui.menu_item("Phone Numbers", lambda: ui.navigate.to("/pstn/numbers"))
-                    ui.menu_item("Customers", lambda: ui.navigate.to("/pstn/customers"))
-                    ui.separator()
-                    if admin:
-                        ui.menu_item("Bulk Import", lambda: ui.navigate.to("/pstn/import"))
-                    ui.menu_item("Export", lambda: ui.navigate.to("/pstn/export"))
-                    ui.separator()
-                    ui.menu_item("Audit Trail", lambda: ui.navigate.to("/pstn/audit"))
-
-            ui.link("Import/Export", "/import-export").classes("nav-link")
-            ui.link("History", "/history").classes("nav-link")
-            ui.link("Help", "/help").classes("nav-link")
-
-        with ui.row().classes("items-center gap-2"):
-            # Tools menu
-            with ui.button(icon="build").props("flat round color=white size=sm"):
-                with ui.menu():
-                    ui.menu_item("Tags", lambda: ui.navigate.to("/tags"))
-                    ui.menu_item("Calculator", lambda: ui.navigate.to("/calculator"))
-                    ui.menu_item("Reports", lambda: ui.navigate.to("/reports"))
-                    ui.menu_item("Locations", lambda: ui.navigate.to("/locations"))
-                    ui.menu_item("Custom Fields", lambda: ui.navigate.to("/custom-fields"))
-                    ui.menu_item("MAC Watchlist", lambda: ui.navigate.to("/mac-watchlist"))
-                    ui.menu_item("Inventory Export", lambda: ui.navigate.to("/inventory-export"))
-                    ui.menu_item("Archived Notes", lambda: ui.navigate.to("/archived-notes"))
-                    ui.separator()
-                    ui.menu_item("Notifications", lambda: ui.navigate.to("/notifications"))
-                    if admin:
-                        ui.menu_item("Webhook Triggers", lambda: ui.navigate.to("/webhook-triggers"))
-                    if admin:
-                        ui.menu_item("Users", lambda: ui.navigate.to("/users"))
-                    ui.menu_item("Settings", lambda: ui.navigate.to("/settings"))
-                    if admin:
-                        ui.menu_item("Backup & Restore", lambda: ui.navigate.to("/backup"))
-
-            search_input = ui.input(placeholder="Search...").props(
-                'dense outlined dark color="white"'
-            ).classes("w-64")
-            search_input.on(
-                "keydown.enter",
-                lambda e: ui.navigate.to(f"/search?q={search_input.value}"),
-            )
-
-            # Dark/Light mode toggle
-            def toggle_dark():
-                dark.toggle()
-                app.storage.user["dark_mode"] = dark.value
-
-            ui.button(
-                icon="dark_mode",
-                on_click=toggle_dark,
-            ).props("flat round color=white size=sm").tooltip("Toggle dark/light mode")
-
-            # Logout button (only shown when auth is enabled)
-            if is_auth_enabled():
-                def do_logout():
-                    app.storage.user["authenticated"] = False
-                    app.storage.user["username"] = ""
-                    app.storage.user["role"] = ""
-                    ui.navigate.to("/login")
-
-                ui.button(
-                    icon="logout",
-                    on_click=do_logout,
-                ).props("flat round color=white size=sm").tooltip(
-                    f"Logout ({app.storage.user.get('username', '')})"
-                )
+            ui.button(icon="logout", color=None, on_click=do_logout) \
+                .props('flat round dense aria-label="Log out"') \
+                .tooltip(f"Logout ({app.storage.user.get('username', '')})")

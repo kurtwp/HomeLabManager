@@ -3,6 +3,7 @@
 from nicegui import ui, app
 
 from app.database.db import get_session_direct as get_session
+from app.pages.theme import apply_theme
 from app.services.auth_service import (
     authenticate,
     create_user,
@@ -25,10 +26,11 @@ def render_login():
         return
     session.close()
 
+    apply_theme()
     ui.add_css("""
         .login-container { 
             display: flex; justify-content: center; align-items: center; 
-            min-height: 100vh; background: #1a1a2e; 
+            min-height: 100vh; width: 100%; 
         }
         .login-card { width: 400px; padding: 40px; }
     """)
@@ -95,10 +97,11 @@ def render_login():
 
 def render_setup():
     """Render the initial setup page (create first admin user)."""
+    apply_theme()
     ui.add_css("""
         .login-container { 
             display: flex; justify-content: center; align-items: center; 
-            min-height: 100vh; background: #1a1a2e; 
+            min-height: 100vh; width: 100%; 
         }
         .login-card { width: 400px; padding: 40px; }
     """)

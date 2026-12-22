@@ -4,7 +4,7 @@ The **Import/Export** tab lets you back up your data or migrate it into the syst
 
 ## Accessing the Import/Export Tab
 
-Click **Import/Export** in the top navigation bar, or navigate to `/import-export`.
+Open **Data → Import/Export** in the side menu, or navigate to `/import-export`.
 
 ## Export Data
 

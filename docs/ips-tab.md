@@ -4,7 +4,7 @@ The **IPs** tab provides a centralized view of every IP address tracked in your 
 
 ## Accessing the IPs Tab
 
-Click **IPs** in the top navigation bar, or navigate to `/ips`.
+Open **IPAM → IP Addresses** in the side menu, or navigate to `/ips`.
 
 ## IP Address List
 
@@ -125,7 +125,7 @@ IPs can enter the system through several paths:
 
 ## Relationship to Other Features
 
-- **Networks** — every IP belongs to a network. The network detail page shows all its IPs plus a visual subnet grid.
+- **Networks** — every IP belongs to a network. The network detail page shows all its IPs as a table or a subnet map.
 - **Devices** — IPs can be linked to devices. The device detail page shows all associated IPs.
 - **Dashboard** — shows active host count, recently modified IPs, and source breakdown.
 - **Tags** — shared tagging system for cross-cutting organization.

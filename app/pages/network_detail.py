@@ -1,62 +1,73 @@
-"""Network detail page — shows a single network with IPs, tags, DHCP, and notes."""
+"""One network: its addresses, subnet map, tags, DHCP range and notes.
+
+Shown as the right-hand panel of the Networks page.
+"""
+
+import ipaddress
 
 from nicegui import ui
 
 from app.database.db import get_session
-from app.pages.layout import page_layout
+from app.models.ip_address import AssignmentType, IPStatus
+from app.models.tag import Tag, network_tags
+from app.pages.components import bar, tag_chip, view_toggle
 from app.pages.subnet_grid import render_subnet_grid
+from app.services.ip_service import create_ip, delete_ip, get_ip_by_address, get_ips_for_network
 from app.services.network_service import get_network_by_id, get_network_utilization, update_network
-from app.services.ip_service import get_ips_for_network
-from app.services.scanner import resolve_hostname
 from app.services.permissions import admin_only
+from app.services.scanner import resolve_hostname
+from app.utils.validators import is_valid_mac
+
+_STATUS = {
+    IPStatus.ACTIVE: ("Active", "check_circle", "text-green"),
+    IPStatus.INACTIVE: ("Inactive", "cancel", "text-red"),
+    IPStatus.UNKNOWN: ("Unknown", "help", "text-grey"),
+}
 
 
-def render_network_detail(network_id: int):
-    """Render the network detail page."""
-    page_layout()
+def render_detail_panel(network_id: int, run_scan, confirm_delete):
+    """Render one network. ``run_scan`` and ``confirm_delete`` belong to the list page."""
     with get_session() as session:
         network = get_network_by_id(session, network_id)
-
         if not network:
-            with ui.column().classes("page-container"):
-                ui.label("Network not found").classes("text-xl text-red")
+            ui.label("Network not found").classes("text-xl text-red")
             return
 
         util = get_network_utilization(session, network_id)
         ips = get_ips_for_network(session, network_id)
-        from app.models.tag import Tag, network_tags
         all_tags = session.query(Tag).order_by(Tag.name).all()
-        current_tags = list(network.tags)
-        current_tag_ids = {t.id for t in current_tags}
+        current_tag_ids = {t.id for t in network.tags}
+        net_id, cidr = network.id, network.cidr
 
-        with ui.column().classes("page-container w-full"):
-            with ui.row().classes("items-center gap-4"):
-                ui.button(icon="arrow_back", on_click=lambda: ui.navigate.to("/networks")).props(
-                    "flat round"
-                )
-                ui.label(network.name).classes("text-3xl font-bold")
-                ui.label(network.cidr).classes("text-xl font-mono text-gray-500")
-                if network.vlan_id:
-                    ui.badge(f"VLAN {network.vlan_id}").props("color=blue outline")
-
-            ui.separator().classes("my-4")
-
-            # Utilization bar
+        with ui.column().classes("w-full gap-4"):
             with ui.card().classes("w-full"):
-                ui.label("Utilization").classes("text-lg font-semibold")
-                ui.linear_progress(
-                    value=util.get("utilization_percent", 0) / 100,
-                    show_value=False,
-                ).classes("w-full mt-2")
+                with ui.row().classes("w-full items-center justify-between gap-2"):
+                    with ui.row().classes("items-center gap-3"):
+                        ui.label(network.name).classes("text-2xl font-bold")
+                        ui.label(cidr).classes("text-lg font-mono text-gray-500")
+                        if network.vlan_id:
+                            ui.badge(f"VLAN {network.vlan_id}").props("color=blue outline")
+                    with ui.row().classes("gap-1"):
+                        ui.button("Scan", icon="radar", on_click=lambda: run_scan(net_id)) \
+                            .props("flat dense no-caps")
+                        ui.button("Delete", icon="delete", on_click=lambda: confirm_delete(network)) \
+                            .props("flat dense no-caps color=red")
+                details = [
+                    f"Gateway {network.gateway}" if network.gateway else None,
+                    f"DNS {network.dns_servers}" if network.dns_servers else None,
+                ]
+                if any(details):
+                    ui.label(" · ".join(d for d in details if d)).classes("font-mono text-sm text-gray-500")
+                if network.description:
+                    ui.label(network.description).classes("text-sm text-gray-500")
+                percent = util.get("utilization_percent", 0)
+                bar(percent, f"{network.name} utilization")
                 ui.label(
                     f'{util.get("used", 0)} used / {util.get("free", 0)} free / '
-                    f'{util.get("total", 0)} total — {util.get("utilization_percent", 0)}%'
+                    f'{util.get("total", 0)} total — {percent}%'
                 ).classes("text-sm text-gray-500")
 
-            # Visual subnet grid
-            with ui.card().classes("w-full mt-4"):
-                ui.label("Subnet Map").classes("text-lg font-semibold mb-2")
-                render_subnet_grid(network.cidr, ips)
+            _addresses(net_id, cidr, ips)
 
             # Tags + DHCP Range (side by side)
             with ui.row().classes("w-full gap-4 mt-4 flex-wrap"):
@@ -75,15 +86,8 @@ def render_network_detail(network_id: int):
                             else:
                                 for tag in network.tags:
                                     with ui.row().classes("items-center gap-0"):
-                                        ui.html(
-                                            f'<span style="display:inline-flex; align-items:center; '
-                                            f"padding:2px 10px; border-radius:12px; font-size:0.75rem; "
-                                            f"font-weight:500; background:{tag.color}20; "
-                                            f'color:{tag.color}; border:1px solid {tag.color}40;">'
-                                            f"{tag.name}</span>"
-                                        )
+                                        tag_chip(tag)
                                         def remove_net_tag(t=tag):
-                                            network.tags.remove(t)
                                             with get_session() as s:
                                                 s.execute(
                                                     network_tags.delete().where(
@@ -92,7 +96,7 @@ def render_network_detail(network_id: int):
                                                     )
                                                 )
                                                 s.commit()
-                                            refresh_tag_display()
+                                            ui.navigate.to(f"/networks/{network_id}")
 
                                         ui.button(
                                             icon="close",
@@ -109,11 +113,12 @@ def render_network_detail(network_id: int):
                             def add_net_tag():
                                 if tag_select.value:
                                     with get_session() as s:
-                                        tag = s.query(Tag).filter(Tag.id == tag_select.value).first()
-                                        if tag and tag not in network.tags:
-                                            network.tags.append(tag)
+                                        net = get_network_by_id(s, network_id)
+                                        tag = s.get(Tag, tag_select.value)
+                                        if tag and tag not in net.tags:
+                                            net.tags.append(tag)
                                             s.commit()
-                                            refresh_tag_display()
+                                    ui.navigate.to(f"/networks/{network_id}")
 
                             ui.button("Add", on_click=add_net_tag).props("flat color=primary size=sm")
 
@@ -143,52 +148,6 @@ def render_network_detail(network_id: int):
 
                         ui.button("Save", on_click=save_dhcp_range).props("color=primary size=sm")
 
-            # IP table with hostname refresh
-            with ui.row().classes("items-center justify-between mt-4"):
-                ui.label("IP Addresses").classes("text-xl font-semibold")
-                @admin_only
-                def refresh_hostnames():
-                    with get_session() as s:
-                        fresh_ips = get_ips_for_network(s, network_id)
-                        updated = 0
-                        for ip in fresh_ips:
-                            new_hostname = resolve_hostname(ip.address)
-                            if new_hostname and new_hostname != ip.hostname:
-                                ip.hostname = new_hostname
-                                updated += 1
-                        s.commit()
-                    ui.notify(f"Refreshed hostnames: {updated} updated", type="positive")
-                    ui.navigate.to(f"/networks/{network_id}")
-
-                ui.button("Refresh Hostnames", icon="dns", on_click=refresh_hostnames).props(
-                    "flat color=primary size=sm"
-                )
-
-            if ips:
-                columns = [
-                    {"name": "address", "label": "Address", "field": "address", "align": "left"},
-                    {"name": "hostname", "label": "Hostname", "field": "hostname", "align": "left"},
-                    {"name": "status", "label": "Status", "field": "status", "align": "center"},
-                    {"name": "type", "label": "Type", "field": "type", "align": "center"},
-                    {"name": "tags", "label": "Tags", "field": "tags", "align": "left"},
-                ]
-                rows = [
-                    {
-                        "id": ip.id,
-                        "address": ip.address,
-                        "hostname": ip.hostname or "—",
-                        "status": ip.status.value,
-                        "type": ip.assignment_type.value.upper(),
-                        "tags": ", ".join(t.name for t in ip.tags) if ip.tags else "—",
-                    }
-                    for ip in ips
-                ]
-                ui.table(columns=columns, rows=rows, row_key="id").classes("w-full").props(
-                    "flat bordered dense"
-                )
-            else:
-                ui.label("No IPs tracked in this network yet.").classes("text-gray-500")
-
             # Notes editor
             with ui.card().classes("w-full mt-4"):
                 ui.label("Network Notes").classes("text-lg font-semibold mb-2")
@@ -214,3 +173,167 @@ def render_network_detail(network_id: int):
 
                     with ui.tab_panel(preview_tab):
                         ui.markdown(network.notes or "*No notes yet*").classes("w-full")
+
+
+def _addresses(network_id: int, cidr: str, ips: list):
+    """The address table and subnet map, with adding, deleting and hostname refresh."""
+
+    @admin_only
+    def refresh_hostnames():
+        with get_session() as s:
+            updated = 0
+            for ip in get_ips_for_network(s, network_id):
+                new_hostname = resolve_hostname(ip.address)
+                if new_hostname and new_hostname != ip.hostname:
+                    ip.hostname = new_hostname
+                    updated += 1
+            s.commit()
+        ui.notify(f"Refreshed hostnames: {updated} updated", type="positive")
+        ui.navigate.to(f"/networks/{network_id}")
+
+    with ui.dialog() as add_dialog, ui.card().classes("w-96"):
+        ui.label("Add IP Address").classes("text-xl font-bold")
+        address = ui.input("IP Address").classes("w-full font-mono")
+        hostname = ui.input("Hostname (optional)").classes("w-full")
+        mac = ui.input("MAC Address (optional)").classes("w-full font-mono")
+        kind = ui.select({t.value: t.value.upper() for t in AssignmentType}, value="static", label="Type") \
+            .classes("w-full")
+
+        def save():
+            value = (address.value or "").strip()
+            try:
+                if ipaddress.ip_address(value) not in ipaddress.ip_network(cidr, strict=False):
+                    ui.notify(f"{value} is not in {cidr}", type="negative")
+                    return
+            except ValueError:
+                ui.notify("Enter a valid IP address", type="negative")
+                return
+            if mac.value and not is_valid_mac(mac.value):
+                ui.notify("Invalid MAC address format", type="negative")
+                return
+            with get_session() as s:
+                if get_ip_by_address(s, value):
+                    ui.notify(f"{value} is already tracked", type="warning")
+                    return
+                create_ip(s, address=value, network_id=network_id, hostname=hostname.value or None,
+                          mac_address=mac.value or None, assignment_type=AssignmentType(kind.value))
+            ui.navigate.to(f"/networks/{network_id}")
+
+        with ui.row().classes("w-full justify-end gap-2"):
+            ui.button("Cancel", on_click=add_dialog.close).props("flat")
+            ui.button("Save", on_click=save).props("color=primary")
+
+    def add(value: str = ""):
+        address.value = value
+        add_dialog.open()
+
+    def confirm_delete_ip(ip_id: int, value: str):
+        with ui.dialog() as dialog, ui.card():
+            ui.label(f"Delete {value}?").classes("text-lg font-semibold")
+            ui.label("A device with no other address is removed too.").classes("text-sm text-gray-500")
+
+            def delete():
+                with get_session() as s:
+                    delete_ip(s, ip_id)
+                ui.navigate.to(f"/networks/{network_id}")
+
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=dialog.close).props("flat")
+                ui.button("Delete", on_click=delete).props("color=red")
+        dialog.on("hide", dialog.delete)
+        dialog.open()
+
+    # Read what the table needs while the session that loaded the addresses is open
+    rows = [
+        {
+            "id": ip.id,
+            "address": ip.address,
+            "hostname": ip.hostname or "",
+            "mac": ip.mac_address or "",
+            "status": ip.status,
+            "type": ip.assignment_type.value.upper(),
+            "device": (ip.device_id, ip.device.name) if ip.device else None,
+            "tags": list(ip.tags),
+            "notes": ip.notes or "",
+        }
+        for ip in ips
+    ]
+
+    with ui.card().classes("w-full"):
+        with ui.row().classes("w-full items-center justify-between gap-2"):
+            ui.label("IP Addresses").classes("text-lg font-semibold")
+            with ui.row().classes("items-center gap-2"):
+                view = view_toggle("network_view", [("Table", "table_rows"), ("Map", "grid_view")],
+                                   lambda name: content.refresh(name))
+                ui.button("Refresh Hostnames", icon="dns", on_click=refresh_hostnames).props("flat dense no-caps")
+                ui.button("Add IP", icon="add", on_click=lambda: add()).props("color=primary dense no-caps")
+
+        @ui.refreshable
+        def content(name: str):
+            if name == "Map":
+                render_subnet_grid(cidr, ips, on_free=add)
+                return
+            if not rows:
+                ui.label("No IPs tracked in this network yet.").classes("text-gray-500")
+                return
+
+            needle = ui.input(placeholder="Filter addresses").props('dense outlined clearable') \
+                .classes("w-full max-w-sm")
+
+            @ui.refreshable
+            def table():
+                text = (needle.value or "").lower()
+                shown = [
+                    r for r in rows
+                    if text in " ".join([r["address"], r["hostname"], r["mac"], r["type"], r["notes"],
+                                         r["device"][1] if r["device"] else ""]).lower()
+                ]
+                if not shown:
+                    ui.label("No addresses match.").classes("text-gray-500")
+                    return
+                with ui.element("div").classes("w-full overflow-x-auto"):
+                    with ui.element("table").classes("data-table"):
+                        with ui.element("tr"):
+                            for heading in ("Address", "Status", "Hostname", "MAC", "Type", "Device", "Notes", ""):
+                                with ui.element("th"):
+                                    ui.label(heading)
+                        for r in shown:
+                            _row(r, confirm_delete_ip)
+
+            needle.on_value_change(table.refresh)
+            table()
+
+        content(view)
+
+
+def _row(r: dict, confirm_delete_ip):
+    label, icon, colour = _STATUS[r["status"]]
+    with ui.element("tr"):
+        with ui.element("td"):
+            ui.link(r["address"], f"/ips/{r['id']}").classes("font-mono whitespace-nowrap")
+        with ui.element("td"):
+            with ui.row().classes(f"items-center gap-1 no-wrap {colour}"):
+                ui.icon(icon)
+                ui.label(label).classes("text-xs font-semibold")
+        with ui.element("td"):
+            ui.label(r["hostname"] or "—")
+            if r["tags"]:
+                with ui.row().classes("gap-1"):
+                    for tag in r["tags"]:
+                        tag_chip(tag)
+        with ui.element("td"):
+            ui.label(r["mac"] or "—").classes("font-mono text-xs whitespace-nowrap")
+        with ui.element("td"):
+            ui.badge(r["type"]).props("color=grey outline")
+        with ui.element("td"):
+            if r["device"]:
+                ui.link(r["device"][1], f"/devices/{r['device'][0]}")
+            else:
+                ui.label("—")
+        with ui.element("td").classes("text-gray-500"):
+            ui.label(r["notes"] or "—")
+        with ui.element("td").classes("whitespace-nowrap"):
+            ui.button(icon="edit", on_click=lambda i=r["id"]: ui.navigate.to(f"/ips/{i}")) \
+                .props('flat round dense aria-label="Edit"')
+            ui.button(icon="delete", on_click=lambda i=r["id"], a=r["address"]: confirm_delete_ip(i, a)) \
+                .props('flat round dense color=red aria-label="Delete"')

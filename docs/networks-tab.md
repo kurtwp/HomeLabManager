@@ -4,20 +4,25 @@ The **Networks** tab is the central place to manage all your network subnets and
 
 ## Accessing the Networks Tab
 
-Click **Networks** in the top navigation bar, or navigate to `/networks`.
+Open **IPAM → Networks** in the side menu, or navigate to `/networks`.
 
 ## Features
 
+### Layout
+
+The page has two panes: the list of networks on the left and the selected network on the right. Click a network in the list to open it.
+
 ### Network List
 
-The main view displays all configured networks as cards, each showing:
+Each network in the list shows:
 
-- **Name** — a friendly label for the network (e.g. "Main LAN", "IoT VLAN")
 - **CIDR** — the subnet in CIDR notation (e.g. `192.168.1.0/24`)
 - **VLAN ID** — displayed as a badge when assigned
+- **Name** — a friendly label for the network (e.g. "Main LAN", "IoT VLAN")
+- **Description** — optional notes
 - **Tags** — color-coded tag chips for categorization
-- **Description** — optional notes shown below the CIDR
-- **Utilization** — percentage and count of used vs total IPs
+- **Gateway** — when set
+- **Utilization** — used and total addresses, percentage and a bar
 
 ### Adding a Network
 
@@ -36,31 +41,31 @@ Click the **Add Network** button to open the creation dialog. Fields include:
 
 The DHCP range is used during scans to automatically classify discovered IPs as either Static or DHCP based on whether they fall within the defined range.
 
-### Tag Filtering
+### Filtering
 
-Use the **Filter by Tag** dropdown to narrow the network list to only those with a specific tag applied. This is useful when managing many networks across different locations or purposes.
+Type in **Filter subnets** to match a name, CIDR, VLAN, gateway or description. Use **Filter by Tag** to show only networks with a specific tag.
 
-### Per-Network Actions
+### Network Actions
 
-Each network card has action buttons on the right:
+The buttons at the top of the selected network are:
 
-- **Scan** (radar icon) — runs a network scan (ping sweep) against the subnet, discovers new hosts, and marks missing ones as inactive
-- **View Details** (eye icon) — opens the network detail page showing all IPs, the subnet grid, and network-specific settings
-- **Delete** (trash icon) — removes the network and all associated IP addresses (with confirmation)
+- **Scan** — runs a network scan (ping sweep) against the subnet, discovers new hosts, and marks missing ones as inactive
+- **Delete** — removes the network and all associated IP addresses (with confirmation)
 
 ### Bulk Delete
 
 The **Delete All** button removes every network and all associated IPs. A confirmation dialog warns that this cannot be undone.
 
-## Network Detail Page
+## Selected Network
 
-Clicking **View Details** on a network card navigates to `/networks/{id}`, which shows:
+Each network also has its own address, `/networks/{id}`. The right pane shows:
 
-- Full IP address table for the subnet
-- Visual **subnet grid** — a color-coded grid showing allocation at a glance (free, static, DHCP, reserved, inactive)
-- Network metadata (gateway, DNS, DHCP range, VLAN)
-- Ability to edit network properties
-- Refresh hostnames via reverse DNS lookup
+- Gateway, DNS servers, description and utilization
+- **IP addresses**, with a **Table / Map** switch (the choice is remembered):
+  - **Table** — filterable list with status, hostname, MAC, type, device and notes, plus edit and delete
+  - **Map** — a color-coded grid of the first 256 host addresses (free, static, DHCP, reserved, inactive). Click a free cell to add that address.
+- **Add IP** and **Refresh Hostnames** (reverse DNS lookup)
+- **Tags**, **DHCP Range** and **Network Notes**
 
 ## Utilization Tracking
 
@@ -87,4 +92,4 @@ When a scan completes, newly discovered hosts are added as IP entries under the 
 - Define DHCP ranges to get automatic static/DHCP classification on scan results
 - Use tags to group networks by location, function, or environment
 - Check the Dashboard for a quick overview of utilization across all networks
-- The subnet grid on the detail page gives an instant visual of where free space exists
+- The subnet map gives an instant visual of where free space exists

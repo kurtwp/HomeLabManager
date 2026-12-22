@@ -34,7 +34,7 @@ Networks are organized with:
 - **Parent-child nesting** via `parent_id` for subdivided subnets
 - **Description and notes** per network
 
-Navigate: **Networks** in the nav bar.
+Navigate: **IPAM → Networks** in the side menu.
 
 ### Visual Subnet Display
 
@@ -47,7 +47,7 @@ Each IPv4 network detail page shows a **color-coded IP allocation grid**:
 
 Each cell shows the last octet and has a hover tooltip with hostname and assignment type.
 
-Navigate: **Networks** → click a network → "Subnet Map" section.
+Navigate: **IPAM → Networks** → select a network → **Map**.
 
 ### Free Space Calculation
 
@@ -60,7 +60,7 @@ Displayed on network detail pages:
 
 ### Subnet Calculator
 
-Available at **Tools** (wrench icon) → **Calculator**:
+Available at **IPAM → Calculator**. Results update as you type or move the prefix slider, and IPv4 addresses also get a binary breakdown:
 
 **Subnet Calculator tab:**
 - Input any CIDR notation (e.g., `192.168.1.0/24`)
@@ -101,7 +101,7 @@ Navigate: Type in the **Search** box in the header bar, press Enter.
 User-defined metadata fields:
 - Types: Text, Number, Date, Select (dropdown), Checkbox
 - Assignable to: IPs, Devices, or Networks
-- Fields are managed at **Tools** → **Custom Fields**
+- Fields are managed at **Devices → Custom Fields**
 - Values are shown and editable on device detail pages
 
 ---

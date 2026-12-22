@@ -4,7 +4,7 @@ Webhook Triggers let you fire HTTP POST requests to external services when speci
 
 ## Accessing Webhook Triggers
 
-Click the **wrench icon** (🔧) → **Webhook Triggers**, or navigate to `/webhook-triggers`.
+Open **Admin → Webhook Triggers** in the side menu, or navigate to `/webhook-triggers`.
 
 ## Difference from Notifications
 
