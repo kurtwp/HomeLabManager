@@ -105,6 +105,22 @@ html[data-theme=dark] .theme-dark {{ background:rgb(var(--brand)) !important; co
 .nav-group .nicegui-expansion-content {{ gap:2px; padding:2px 0 6px 8px; }}
 @media (max-width:600px) {{ .page-container {{ padding:16px; }}
   .page-container [class*="min-w-["] {{ min-width:100% !important; }} }}
+.split {{ display:grid; grid-template-columns:18rem minmax(0,1fr); gap:1rem; width:100%; align-items:start; }}
+@media (max-width:1100px) {{ .split {{ grid-template-columns:minmax(0,1fr); }} }}
+.subnet-card {{ display:flex; flex-direction:column; gap:.25rem; width:100%; padding:.75rem; border-radius:12px;
+  border:1px solid rgb(var(--line)); background:rgb(var(--card)); color:rgb(var(--fg)) !important;
+  text-decoration:none; }}
+.subnet-card:hover {{ background:rgb(var(--raised)); }}
+.subnet-card[aria-current=page] {{ border-color:rgb(var(--brand)); background:rgb(var(--brand) / .12); }}
+.usage-bar {{ width:100%; height:.5rem; border-radius:999px; overflow:hidden; background:rgb(var(--raised));
+  border:1px solid rgb(var(--line)); }}
+.data-table {{ width:100%; border-collapse:collapse; font-size:.875rem; text-align:left; }}
+.data-table th {{ padding:.5rem; font-size:.75rem; font-weight:600; color:rgb(var(--muted));
+  border-bottom:1px solid rgb(var(--line)); white-space:nowrap; text-align:left; }}
+.data-table td {{ padding:.4rem .5rem; border-bottom:1px solid rgb(var(--line)); vertical-align:middle; }}
+.data-table tr:hover td {{ background:rgb(var(--raised)); }}
+button.ip-cell {{ cursor:pointer; }}
+button.ip-cell:hover {{ outline:2px solid rgb(var(--brand)); }}
 @media (prefers-reduced-motion: reduce) {{ * {{ transition:none !important; animation:none !important; }} }}
 """
 
