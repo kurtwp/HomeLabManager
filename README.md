@@ -7,6 +7,7 @@ A self-hosted IP address management (IPAM) and equipment tracking application fo
 - **Network/VLAN tracking** with clickable subnet maps showing IP allocation
 - **Device inventory** with type categorization and manufacturer/model info
 - **IP address management** — static, DHCP, reserved assignments with status tracking
+- **Records vs. network** — see where your records and the live network disagree, and fix each with one click
 - **Network scanning** — discover hosts via nmap or ICMP, auto-add/remove IPs, resolve hostnames
 - **UniFi integration** — local API sync for networks, devices, clients; firmware tracking; Site Manager cloud API
 - **Monitoring** — uptime ping monitor, port monitor, SSL certificate tracking, domain expiry tracking

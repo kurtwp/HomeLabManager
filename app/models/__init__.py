@@ -7,6 +7,7 @@ from app.models.tag import Tag, ip_tags, device_tags, network_tags
 from app.models.documentation import Documentation
 from app.models.changelog import Changelog
 from app.models.scan_log import ScanLog
+from app.models.observation import Observation, DriftIgnore
 from app.models.custom_field import CustomFieldDefinition, CustomFieldValue
 from app.models.saved_search import SavedSearch
 from app.models.note import Note
@@ -36,6 +37,8 @@ __all__ = [
     "Documentation",
     "Changelog",
     "ScanLog",
+    "Observation",
+    "DriftIgnore",
     "CustomFieldDefinition",
     "CustomFieldValue",
     "SavedSearch",

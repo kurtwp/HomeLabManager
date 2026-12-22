@@ -170,6 +170,12 @@ def firewall_page():
     render_firewall()
 
 
+@ui.page("/records-check")
+def records_check_page():
+    from app.pages.records_check import render_records_check
+    render_records_check()
+
+
 @ui.page("/dhcp-leases")
 def dhcp_leases_page():
     from app.pages.dhcp_leases import render_dhcp_leases
