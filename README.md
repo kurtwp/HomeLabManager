@@ -131,5 +131,5 @@ Home Lab Manager is free for personal, home lab, and educational use under the P
 
 If you represent a business and want to use, modify, or integrate Home Lab Manager commercially, please reach out to negotiate a standard commercial license.
 
-📬 **Contact:** [Your Email Address] or open a private inquiry.
+📬 **Contact:** Open an inquiry on the [GitHub issues page](https://github.com/kurtwp/HomeLabManager/issues).
 
