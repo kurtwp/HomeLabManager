@@ -26,7 +26,8 @@ A backup contains the complete SQLite database — everything:
 - Uptime monitoring data and ping history
 - Notification logs
 - Firmware tracking data
-- PSTN/telephony data (if using the separate PSTN database, that is NOT included — back it up separately)
+
+Telephony data is kept in a separate database, `pstn.db`, which is **not** included. Back it up separately.
 
 ## Restoring a Backup
 
@@ -35,7 +36,7 @@ A backup contains the complete SQLite database — everything:
 3. Confirm the restore in the dialog
 4. **Restart the application** — the restored data takes effect on next startup
 
-Before restoring, the system automatically creates a safety backup of the current database named `pre_restore_YYYYMMDD_HHMMSS.db` so you can always go back.
+Before restoring, the app saves a copy of the current database in `backups/` named `pre_restore_YYYYMMDD_HHMMSS.db`. That file does not appear in the list on this page; see **Tips** for how to go back to it.
 
 ## Managing Backups
 
@@ -60,5 +61,5 @@ Backups are plain SQLite `.db` files. Each backup is roughly the same size as yo
 - The `backups/` directory is gitignored — backups stay local to your server
 - You can manually copy backup files off the server for offsite storage
 - Backup files are standard SQLite — you can open them with any SQLite tool for inspection
-- The safety backup on restore means you can always undo a restore by restoring the `pre_restore_*` file
-- For automated backups, you could set up a cron job that copies the `.db` file to a backup location
+- To undo a restore, rename the `pre_restore_*` file in `backups/` so that its name starts with `backup_`, then restore it from the list
+- For automated backups, a cron job can run `sqlite3 home_lab_manager.db ".backup /path/to/copy.db"`. A plain file copy can miss recent changes while the app is running.

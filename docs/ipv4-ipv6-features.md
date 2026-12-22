@@ -8,17 +8,17 @@ This document outlines how the Home Lab Manager handles IPv4 and IPv6 address ma
 
 | Feature | IPv4 | IPv6 | Notes |
 |---------|:----:|:----:|-------|
-| Subnet & Section Hierarchy | ✅ | ✅ | Nested networks, VLANs, parent-child relationships |
+| Subnets and VLANs | ✅ | ✅ | Networks with optional VLAN IDs |
 | Visual Subnet Display | ✅ | — | Color-coded grid (IPv4 only, /24 or smaller) |
 | Free Space Calculation | ✅ | ✅ | Automatic used/free/total with utilization percentage |
 | Subnet Calculator | ✅ | ✅ | Calculate, split, and check membership for both protocols |
 | Database Search | ✅ | ✅ | Full-text search across addresses, MACs, hostnames, notes |
-| Custom Fields | ✅ | ✅ | User-defined metadata on any IP, device, or network |
+| Custom Fields | ✅ | ✅ | User-defined metadata, shown on device pages |
 | Static/DHCP Classification | ✅ | ✅ | DHCP range-based assignment type detection |
 | Network Scanning (Nmap/Ping) | ✅ | ⚠️ | Works if targets are reachable; nmap supports IPv6 with `-6` flag |
 | SNMP Discovery | ✅ | ✅ | Queries by IP address regardless of protocol |
 | Tags & Labels | ✅ | ✅ | Color-coded tags on IPs, devices, networks |
-| Change History | ✅ | ✅ | Full audit trail for all entities |
+| Change History | ✅ | ✅ | Networks, IPs and devices (see the History Tab topic) |
 | CSV Import/Export | ✅ | ✅ | Supports any address format in the `address` field |
 | Notes (Multi-titled) | ✅ | ✅ | Markdown notes with timestamps on any IP |
 
@@ -31,7 +31,7 @@ This document outlines how the Home Lab Manager handles IPv4 and IPv6 address ma
 Networks are organized with:
 - **Name and CIDR** (e.g., "Main LAN" — `192.168.2.0/24`)
 - **VLAN ID** for logical grouping
-- **Parent-child nesting** via `parent_id` for subdivided subnets
+- **Parent network** (`parent_id`) can be set through the REST API; the pages do not show nesting
 - **Description and notes** per network
 
 Navigate: **IPAM → Networks** in the side menu.
@@ -56,7 +56,7 @@ Displayed on network detail pages:
 - Used addresses (tracked IPs)
 - Free addresses (unallocated)
 - Utilization percentage with progress bar
-- Color changes to red when utilization exceeds 80%
+- The bar turns amber at 60% and red at 85%
 
 ### Subnet Calculator
 
@@ -80,7 +80,7 @@ Each network can have a DHCP range defined:
 - **DHCP Start** and **DHCP End** addresses
 - IPs within the range are classified as DHCP
 - IPs outside the range are classified as Static
-- Used by scans and UniFi sync to auto-classify discovered IPs
+- Used by **Ping Scan** and UniFi sync to classify addresses. The **Scan** button and scheduled scans add new addresses as DHCP.
 
 Navigate: **Networks** → click a network → "DHCP Range" section.
 
@@ -90,6 +90,7 @@ The header search bar searches across:
 - IP addresses (exact or partial match)
 - MAC addresses
 - Hostnames
+- Network names and CIDRs
 - Device names
 - Notes content
 - Documentation articles
@@ -147,8 +148,8 @@ The calculator page fully supports IPv6:
 ### IPv4 Scanning
 
 The app uses nmap for IPv4 host discovery:
-- **Network scan button** on each network card uses `nmap -sn <CIDR>`
-- **Ping Scan page** uses ICMP ping with parallel threads
+- The **Scan** button on a selected network, and scheduled scans, use `nmap -sn <CIDR>` (ping if `nmap` is not installed)
+- **Ping Scan page** uses `fping`, or parallel `ping` if it is not installed
 - **Nmap Scanner page** supports all scan types (SYN, service, OS detection)
 - Discovered hosts are automatically added to the database
 

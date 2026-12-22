@@ -12,7 +12,7 @@ Open **Admin → Webhook Triggers** in the side menu, or navigate to `/webhook-t
 |---|---|---|
 | Purpose | Alert you about problems | Automate workflows |
 | Channels | Email, Pushover, one webhook URL | Per-trigger custom URLs |
-| Events | Fixed (monitor down/up, firmware) | Configurable (9 event types) |
+| Events | Fixed (monitor down/up, firmware, certificate and domain expiry) | Configurable (9 event types) |
 | Config | .env file / Settings page | UI-based rules |
 | Filter | None | Optional per-trigger filter |
 
@@ -55,7 +55,7 @@ Examples:
 
 ## Webhook Payload
 
-Each webhook receives a JSON POST body like:
+Apart from Slack and Discord URLs, each webhook receives a JSON POST body like:
 
 ```json
 {
@@ -93,13 +93,13 @@ Actions:
 ```
 URL: https://hooks.slack.com/services/T00/B00/xxxx
 ```
-Slack incoming webhooks accept JSON with a `text` field. You may need a middleware (n8n, Zapier) to reformat the payload, or use Slack's workflow builder.
+Slack URLs are recognized and get a readable message in Slack's format. No middleware is needed.
 
 ### Discord
 ```
 URL: https://discord.com/api/webhooks/xxxx/yyyy
 ```
-Discord webhooks expect `{"content": "message"}`. Use a middleware to transform the payload.
+Discord URLs are recognized and get a readable message in Discord's format.
 
 ### Home Assistant
 ```

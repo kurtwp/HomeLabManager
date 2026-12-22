@@ -36,10 +36,16 @@ Click the **Add Network** button to open the creation dialog. Fields include:
 | Gateway | No | Default gateway IP |
 | DNS Servers | No | Comma-separated DNS servers |
 | Description | No | Free-text description |
-| DHCP Start | No | Start of DHCP range — used to auto-classify IPs |
+| DHCP Start | No | Start of the DHCP range |
 | DHCP End | No | End of DHCP range |
 
-The DHCP range is used during scans to automatically classify discovered IPs as either Static or DHCP based on whether they fall within the defined range.
+The DHCP range is used by:
+
+- **Ping Scan** and **UniFi sync**, to record an address as DHCP (inside the range) or Static (outside it).
+- **Records vs. network** and the home page, to point out static addresses inside the range.
+- **Get an address**, so it does not suggest an address inside the range.
+
+The **Scan** button and scheduled scans do not use the range. They add every new address as DHCP.
 
 ### Filtering
 
@@ -49,7 +55,8 @@ Type in **Filter subnets** to match a name, CIDR, VLAN, gateway or description. 
 
 The buttons at the top of the selected network are:
 
-- **Scan** — runs a network scan (ping sweep) against the subnet, discovers new hosts, and marks missing ones as inactive
+- **Get an address** — finds a free address; **Reserve it** saves a record for it
+- **Scan** — finds which addresses answer (see **Scanning a network** below)
 - **Delete** — removes the network and all associated IP addresses (with confirmation)
 
 ### Bulk Delete
@@ -75,21 +82,49 @@ Each network shows real-time utilization calculated as:
 used IPs / (total addresses - 2) × 100%
 ```
 
-The total excludes the network and broadcast addresses. This utilization is also shown on the Dashboard in the **Network Utilization** section with progress bars.
+The total excludes the network and broadcast addresses. The bar turns amber at 60% and red at 85%. Each network's usage is also shown on the home page.
 
-## Integration with Scans
+## Scanning a network
 
-Networks are the primary target for discovery scans:
+Press **Scan** on a selected network. The scan runs in the background, so you can leave the page. A card shows its progress and then the result, for example:
 
-- **Ping Scan** — quick ICMP sweep of the subnet
-- **Nmap Scanner** — detailed port/service scanning
-- **Scheduled Scans** — automated recurring scans via the scheduler
+> Scan of Main LAN complete: 24 hosts found, 2 added, 1 marked inactive
 
-When a scan completes, newly discovered hosts are added as IP entries under the network, and hosts that no longer respond are marked inactive.
+A scan:
+
+- adds addresses that answer and have no record yet, with their name from reverse DNS when there is one
+- marks a record that answers as active
+- marks a record inactive when it does not answer. Static addresses, and addresses seen in the last hour, are left as they are.
+- fills in a missing name, and notes a MAC address when it can see one (this usually needs the app to run as root, or the network to be the server's own)
+
+Scanning uses `nmap`, and plain ping if `nmap` is not installed.
+
+### Show changes
+
+When a scan changed something, the result card has a **Show changes** button. It lists each address that changed, with a link to it, and what happened:
+
+| Change | Meaning |
+|--------|---------|
+| **New address** | It answered and had no record, so one was added |
+| **Back online** | It was marked inactive and answers again |
+| **Name found** | The record had no name and the scan found one |
+| **MAC changed** | A different device now holds the address |
+| **Marked inactive** | It did not answer |
+
+Press **Hide changes** to close the list. **Reload page to update the tables** redraws the page with the new data. The **X** removes the card (not shown to viewers).
+
+The card is kept for an hour, or until the app restarts. If a scan changed nothing, there is no **Show changes** button. Scheduled scans do not show this card; what they changed appears on the home page under **Changed in the last 24 hours**.
+
+## Which scans feed Records vs. network
+
+The **Records vs. network** page and the home page compare your records with what these have seen:
+
+- the **Scan** button on a network, **Scan now** on the home page, and scheduled scans
+- a UniFi sync
+
+The **Ping Scan** and **Nmap Scanner** pages do not count towards that comparison.
 
 ## Tips
 
-- Define DHCP ranges to get automatic static/DHCP classification on scan results
 - Use tags to group networks by location, function, or environment
-- Check the Dashboard for a quick overview of utilization across all networks
 - The subnet map gives an instant visual of where free space exists

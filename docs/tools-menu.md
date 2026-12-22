@@ -124,7 +124,7 @@ Extend the data model without code changes at `/custom-fields`.
 
 ### What Are Custom Fields?
 
-Custom fields let you add arbitrary attributes to IPs, devices, or networks beyond the built-in fields. Useful for tracking things like purchase dates, warranty info, department ownership, or anything specific to your environment.
+Custom fields let you add arbitrary attributes to devices (IP and network fields can be defined, but no page shows them yet) beyond the built-in fields. Useful for tracking things like purchase dates, warranty info, department ownership, or anything specific to your environment.
 
 ### Field Types
 
@@ -142,7 +142,7 @@ Click **New Field** and configure:
 
 | Setting | Description |
 |---------|-------------|
-| Field Name | Label shown on entity detail pages |
+| Field Name | Label shown on the device page |
 | Field Type | Text, Number, Date, Select, or Checkbox |
 | Entity Type | Which entities get this field: IP, Device, or Network |
 | Options | Comma-separated choices (for Select type only) |
@@ -151,12 +151,7 @@ Click **New Field** and configure:
 
 ### Where Custom Fields Appear
 
-Custom fields show up automatically on the detail pages of the entity type they're assigned to:
-- IP detail page → fields with entity type "IP"
-- Device detail page → fields with entity type "Device"
-- Network detail page → fields with entity type "Network"
-
-Each detail page shows a "Custom Fields" card with the configured inputs and a Save button.
+Fields with entity type "Device" appear on each device page, in a "Custom Fields" card with a Save button. Fields defined for IPs or networks are not shown on those pages yet.
 
 ### Managing Fields
 
@@ -184,6 +179,7 @@ A restart is required for most changes to take effect (the app reads `.env` at s
 | Notifications — Email | SMTP server, credentials, recipients |
 | Notifications — Webhook | Webhook URL and enable toggle |
 | Notifications — Pushover | App token and user key |
+| Notifications — Telegram | Bot token and chat ID |
 
 ### Field Types
 
@@ -199,7 +195,8 @@ A restart is required for most changes to take effect (the app reads `.env` at s
 
 ### Security Notes
 
-- The Settings page is accessible to anyone who can reach the app — consider this if exposing the app outside your LAN
+- Until the first account is created, anyone who can reach the app can open Settings. Once accounts exist, only admins can change it; viewers see only **Change Password**.
+- UniFi Cloud API key settings are in the UniFi Integration group
 - API keys and passwords are stored in plain text in `.env` (standard for self-hosted apps)
 - The `.env` file is excluded from git via `.gitignore`
 
@@ -221,4 +218,3 @@ A restart is required for most changes to take effect (the app reads `.env` at s
 - Custom fields are powerful for tracking site-specific metadata without modifying code
 - Configure Notifications to get alerted when hosts go down or firmware updates are available
 - Use Settings to configure .env without needing SSH or terminal access
-- All of these pages are read-only or configuration-only — they don't modify your core network/IP/device data

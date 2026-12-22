@@ -19,6 +19,7 @@ The main view displays all tracked IP addresses as cards, sorted numerically. Ea
   - `Infra` — UniFi infrastructure device
   - `Nmap` — found via network scan
   - `Manual` — added by hand
+  - `ping_scan` or `snmp_discovery` — found by Ping Scan or SNMP Discovery
 - **Live/Stale status** — for Active IPs, a badge shows whether the address is currently connected to the UniFi network:
   - `LIVE` (green) — the IP is in the controller's current client/lease list
   - `STALE` (orange) — the IP is marked Active but no longer appears in live leases
@@ -56,9 +57,9 @@ Click **Add IP** to open the creation dialog:
 ### Deleting IPs
 
 - **Individual** — red trash icon on any IP card (with confirmation)
-- **Bulk** — "Delete All" button removes every IP address (changelog history is preserved)
+- **Bulk** — "Delete All" button removes every IP address. Earlier history is kept, but the bulk delete is not logged, notes are not archived and linked devices stay.
 
-When an IP is deleted:
+When a single IP is deleted:
 - Its linked device is also removed if it was the only IP associated with that device (if the device has other IPs, only the IP is deleted)
 - Notes attached to the IP are **archived** (not permanently deleted) with the original IP address and hostname stored for future reference
 - Archived notes don't appear on newly created IPs but remain in the database for retrieval
@@ -112,7 +113,7 @@ Each IP address record contains:
 | mac_address | String | Hardware MAC address |
 | assignment_type | Enum | `static`, `dhcp`, or `reserved` |
 | status | Enum | `active`, `inactive`, or `unknown` |
-| source | String | How it was discovered (`unifi_client`, `unifi_device`, `nmap_scan`, `manual`) |
+| source | String | How it was discovered (`unifi_client`, `unifi_device`, `nmap_scan`, `ping_scan`, `snmp_discovery`, `manual`) |
 | notes | Text | Markdown notes |
 | last_seen | DateTime | Last time the host responded |
 | network_id | FK | Parent network/subnet |
@@ -123,19 +124,20 @@ Each IP address record contains:
 IPs can enter the system through several paths:
 
 1. **UniFi Sync** — clients and infrastructure devices discovered from the UniFi controller
-2. **Nmap Scan** — hosts found during a network scan
-3. **Ping Scan** — quick ICMP sweep results
-4. **Manual Entry** — added via the Add IP dialog or the Dashboard quick-add form
-5. **Import** — bulk imported via CSV on the Import/Export page
-6. **Adopt from DHCP Leases** — one click per lease on the [DHCP lease viewer](dhcp-leases)
+2. **Network scan** — hosts found by the Scan button on a network, or a scheduled scan
+3. **Nmap Scanner and Ping Scan** — results saved from those pages
+4. **SNMP Discovery** — devices saved from a discovery
+5. **Manual Entry** — added via the Add IP dialog, **Get an address** or Quick add on the home page
+6. **Import** — bulk imported via CSV on the Import/Export page
+7. **Adopt from DHCP Leases** — one click per lease on the [DHCP lease viewer](dhcp-leases)
 
 ## Relationship to Other Features
 
 - **Networks** — every IP belongs to a network. The network detail page shows all its IPs as a table or a subnet map.
 - **Devices** — IPs can be linked to devices. The device detail page shows all associated IPs.
-- **Dashboard** — shows active host count, recently modified IPs, and source breakdown.
+- **Home page** — lists addresses that need you and what changed in the last 24 hours.
 - **Tags** — shared tagging system for cross-cutting organization.
-- **History** — all IP creates, updates, and deletes are logged in the changelog.
+- **History** — IPs added, edited or deleted one at a time are logged. Bulk deletes and CSV imports are not.
 - **Search** — IPs are searchable by address, hostname, or notes content.
 
 ## Tips
@@ -145,4 +147,4 @@ IPs can enter the system through several paths:
 - Assign device types directly from the IP detail page for quick classification
 - MAC address lookups automatically identify the manufacturer — useful for identifying unknown devices
 - Use tags like "critical", "IoT", or "guest" to organize IPs across subnets
-- Check the Dashboard's "Recently Modified" section to see what's changed lately
+- Check **Changed in the last 24 hours** on the home page to see what's new

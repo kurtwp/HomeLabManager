@@ -1,6 +1,6 @@
 # IP Conflict Detection
 
-The **Conflict Detection** feature automatically scans for duplicate IP addresses and MAC address conflicts across your network inventory and displays warnings on the dashboard.
+The **Conflict Detection** feature looks for duplicate IP addresses and MAC address conflicts in your records and lists them on the home page.
 
 ## What It Detects
 
@@ -20,8 +20,10 @@ Note: A single MAC with multiple IPs on *different* networks is normal (e.g. a r
 
 ## Where Conflicts Appear
 
-### Dashboard
-Each conflict is a row in the "Needs attention" list on the home page, with a button that opens the address. After three, the rest are summed up in one row.
+### Home Page
+Each conflict is a row in the **Needs attention** list, with a button that opens the address. After three, the rest are summed up in one row.
+
+If one machine really does use several addresses, press **That's one machine** on a **Same MAC** row to stop listing it until its addresses change. A shared MAC is also left out when all its addresses belong to one device.
 
 ## Conflict Details Shown
 
@@ -45,7 +47,7 @@ Conflicts must be resolved manually since the system can't determine which entry
 
 ## Tips
 
-- Run a UniFi sync or network scan, then check the dashboard for new conflicts
+- Run a UniFi sync or network scan, then check the home page for new conflicts
 - IP conflicts often indicate a DHCP exhaustion issue where static IPs overlap with the DHCP range
 - Set DHCP ranges on your networks to help the system classify IPs correctly and avoid overlaps
 - MAC conflicts on the same subnet usually mean stale data — delete the older entry

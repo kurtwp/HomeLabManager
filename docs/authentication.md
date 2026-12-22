@@ -55,7 +55,7 @@ Admins can manage users via **Admin → Users** (`/users`). Viewer users are blo
 - Passwords are hashed with bcrypt (never stored in plain text)
 - Sessions are stored in NiceGUI's encrypted user storage
 - The login page does not reveal whether a username exists (generic error message)
-- Failed login attempts are tracked with IP address and timestamp
+- Login attempts are recorded with username, IP address and time
 - Account lockout after 5 failed attempts within 15 minutes (configurable in `auth_service.py`)
 - Last-admin protection: cannot delete or deactivate the only admin user
 
@@ -69,7 +69,7 @@ Navigate to **Admin → Users** (`/users`) to manage user accounts (admin only).
 - **Change Role** — switch between admin and viewer via dropdown
 - **Activate/Deactivate** — disable a user without deleting them
 - **Delete User** — permanently remove an account (requires confirmation)
-- **Login History** — view recent login attempts with status and IP address
+- **Recent Login Attempts** — time, username and whether it succeeded
 
 ### Safeguards
 
@@ -89,8 +89,10 @@ Or from the app: if you have access, you could run this via a Python script. Wit
 
 ## Check your database for users
 
+Run these from the app's folder, using the Python in its virtual environment.
+
 ```bash
-python3 -c "
+.venv/bin/python -c "
 from app.database.db import get_session
 from app.models.user import User
 with get_session() as s:
@@ -102,7 +104,7 @@ with get_session() as s:
 ## Reset User Password
 
 ```bash
-python3 -c "
+.venv/bin/python -c "
 from app.database.db import get_session
 from app.models.user import User
 from app.services.auth_service import _hash_password
@@ -120,5 +122,5 @@ ADMIN password changed to `changeme`
 
 - Set up auth if your app is accessible beyond your immediate workstation
 - The logout button shows your username in its tooltip
-- If you forget your password, delete the users table in SQLite and create a new account
-- Auth protects the UI only — there's no REST API to secure separately
+- If you forget your password, reset it as shown above, or delete the rows in the `users` table and create a new account
+- The login protects the web pages only. The REST API has its own key and stays off until one is set in `.env` (see the Rest Api topic).

@@ -10,6 +10,8 @@ This guide covers installing the Home Lab Manager on an Ubuntu server (tested on
 - Python 3.14 (3.11 or newer should also work, but only 3.14 has been tested)
 - nmap (for network scanning)
 - snmp tools (for SNMP discovery)
+- whois (for the Domain Tracker) and openssl (for SSL certificate checks)
+- fping (optional, makes Ping Scan faster)
 - Git
 
 ---
@@ -18,7 +20,7 @@ This guide covers installing the Home Lab Manager on an Ubuntu server (tested on
 
 ```bash
 sudo apt update
-sudo apt install git nmap snmp snmp-mibs-downloader
+sudo apt install git nmap snmp snmp-mibs-downloader whois openssl fping sqlite3
 ```
 
 ### Python
@@ -77,6 +79,9 @@ DATABASE_URL=sqlite:///./home_lab_manager.db
 APP_TITLE=Home Lab Manager
 APP_PORT=80
 
+# Set a long random value so sign-ins survive a restart
+STORAGE_SECRET=change_me_to_a_long_random_value
+
 # UniFi Integration (optional — leave defaults if you don't have UniFi)
 UNIFI_API_KEY=your_local_api_key
 UNIFI_BASE_URL=https://192.168.x.x
@@ -111,34 +116,28 @@ This enables the Nmap Scanner page to run privileged scans (SYN scan, OS detecti
 ```bash
 cd /opt/HomeLabManager
 source .venv/bin/activate
-python main.py
+APP_PORT=8080 python main.py
 ```
 
-You should see:
+Port 8080 is used for this test because an ordinary user cannot open port 80. You should see:
 
 ```
-NiceGUI ready to go on http://localhost, and http://<your-server-ip>
+NiceGUI ready to go on http://localhost:8080, and http://<your-server-ip>:8080
 ```
 
-Press Ctrl+C to stop the test.
+Open `http://<your-server-ip>:8080` to check it, then press Ctrl+C to stop the test.
 
 ---
 
 ## Step 7: Create Systemd Service
 
-Copy the included service file:
-
-```bash
-sudo cp /opt/HomeLabManager/homeipmanager.service /etc/systemd/system/
-```
-
-Edit if needed (default runs as root for port 80 binding):
+Create the service file:
 
 ```bash
 sudo nano /etc/systemd/system/homeipmanager.service
 ```
 
-Contents:
+Paste these contents:
 
 ```ini
 [Unit]
@@ -193,75 +192,82 @@ For example: `http://192.168.2.1`
 
 ## Updating
 
-When new code is pushed to GitHub:
+When new code is pushed to GitHub, back up first (see below), then:
 
 ```bash
 cd /opt/HomeLabManager
-sudo git pull
+git pull
 source .venv/bin/activate
-python -m alembic upgrade head
+pip install -r requirements.txt
 sudo systemctl restart homeipmanager
 ```
 
-> The `alembic upgrade head` step applies any database schema changes. It's safe to run even if no migrations are needed.
+Run `git pull` without `sudo`, because the folder belongs to your user. New database tables are created when the app starts.
 
 ---
 
 ## Backup
 
-Only two files need to be backed up:
+Back up these files:
 
 | File | Description |
 |------|-------------|
 | `.env` | API keys and configuration |
-| `home_lab_manager.db` | All application data |
+| `home_lab_manager.db` | All application data except telephony |
+| `pstn.db` | Telephony data, if you use it |
+
+The app uses these databases while it runs, and a plain file copy can miss recent changes. Use `sqlite3 ... ".backup ..."` as shown below.
 
 ### Automated Daily Backup
 
-Create `/home/blah/backups/backup_homeip.sh`:
+Create `/home/youruser/backups/backup_homeip.sh`:
 
 ```bash
 #!/bin/bash
-BACKUP_DIR=/home/blah/backups/homeipmanager
+APP_DIR=/opt/HomeLabManager
+BACKUP_DIR=/home/youruser/backups/homeipmanager
+DATE=$(date +%Y%m%d)
 mkdir -p $BACKUP_DIR
-cp /opt/HomeLabManager/.env $BACKUP_DIR/.env
-cp /opt/HomeLabManager/home_lab_manager.db $BACKUP_DIR/home_lab_manager_$(date +%Y%m%d).db
+cp $APP_DIR/.env $BACKUP_DIR/.env
+sqlite3 $APP_DIR/home_lab_manager.db ".backup $BACKUP_DIR/home_lab_manager_$DATE.db"
+if [ -f $APP_DIR/pstn.db ]; then
+  sqlite3 $APP_DIR/pstn.db ".backup $BACKUP_DIR/pstn_$DATE.db"
+fi
 # Keep only last 7 days
 find $BACKUP_DIR -name "*.db" -mtime +7 -delete
 ```
 
 ```bash
-chmod +x /home/blah/backups/backup_homeip.sh
+chmod +x /home/youruser/backups/backup_homeip.sh
 crontab -e
 # Add this line:
-0 2 * * * /home/blah/backups/backup_homeip.sh
+0 2 * * * /home/youruser/backups/backup_homeip.sh
 ```
 
 ### Restore
 
+On a new server, do Steps 1 to 3 first. On the same server, stop the app:
+
 ```bash
-cd /opt
-sudo git clone https://github.com/kurtwp/HomeLabManager.git
-sudo chown -R $USER:$USER /opt/HomeLabManager
-cd /opt/HomeLabManager
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp /path/to/backup/.env .env
-cp /path/to/backup/home_lab_manager_YYYYMMDD.db home_lab_manager.db
-sudo systemctl restart homeipmanager
+sudo systemctl stop homeipmanager
 ```
 
----
-## Update HomeLabManager
-To update it in the future when you push new code:
+Then copy the files back:
+
 ```bash
 cd /opt/HomeLabManager
-sudo git pull
-source .venv/bin/activate
-python -m alembic upgrade head
-sudo systemctl restart homeipmanager
+cp /path/to/backup/.env .env
+rm -f home_lab_manager.db-wal home_lab_manager.db-shm
+cp /path/to/backup/home_lab_manager_YYYYMMDD.db home_lab_manager.db
+# If you use telephony:
+rm -f pstn.db-wal pstn.db-shm
+cp /path/to/backup/pstn_YYYYMMDD.db pstn.db
 ```
+
+Start the app with `sudo systemctl start homeipmanager`. On a new server, do Step 7 to create the service first.
+
+---
+
 ## Troubleshooting
 
 ### Check logs
@@ -333,11 +339,8 @@ sudo systemctl start homeipmanager
 ├── .env                 # Secrets and settings (NOT in git)
 ├── home_lab_manager.db  # SQLite database (NOT in git)
 ├── requirements.txt     # Python dependencies
-├── homeipmanager.service # Systemd unit file
+├── alembic.ini          # Database migration settings
 ├── alembic/             # Database migrations
-│   ├── alembic.ini
-│   ├── env.py
-│   └── versions/
 ├── app/
 │   ├── database/        # SQLAlchemy setup
 │   ├── models/          # ORM models

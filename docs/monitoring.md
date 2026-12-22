@@ -55,7 +55,7 @@ Click **Add Host** and configure:
 - Clickable status filter badges (Up / Down) on the list page
 - Quick check button for instant manual ping
 - Edit monitors: name, IP, interval, retries, enable/disable
-- Dashboard widget shows up/down counts
+- The home page lists hosts that are down, and shows how many monitors are up
 
 ### Detail Page
 
@@ -128,7 +128,6 @@ Same as uptime monitors but labeled "TCP Port :443" with Y-axis showing "TCP Con
 | Checks | Host reachability (ICMP ping) | Service availability (TCP port) |
 | Measures | Ping latency | TCP connect time |
 | Use case | Is the device on? | Is the service running? |
-| Dashboard icon | Purple (monitor_heart) | Teal (lan) |
 
 A host can respond to ping while a service on it is down — that's why you'd monitor both.
 
@@ -229,7 +228,7 @@ The local Integration API **cannot** see controller/application-level updates (f
 
 ### Notifications
 
-When a firmware update is newly detected, an alert is sent through all enabled notification channels (email, webhook, Pushover) with low priority.
+When a firmware update is newly detected, an alert is sent through all enabled notification channels (email, webhook, Pushover, Telegram) with low priority.
 
 ### Requirements
 
@@ -238,19 +237,9 @@ When a firmware update is newly detected, an alert is sent through all enabled n
 
 ---
 
-## Dashboard Integration
+## On the Home Page
 
-The main dashboard shows monitor widgets in two rows:
-
-**Row 1:**
-- **Uptime Monitor** (purple) — up/down count for ping monitors, clickable → `/uptime`
-- **Port Monitor** (teal) — up/down count for port monitors, clickable → `/port-monitor`
-
-**Row 2:**
-- **SSL Certificates** (blue) — valid/expiring/expired counts, clickable → `/ssl-tracker`
-- **Domain Tracker** (purple) — valid/expiring/expired counts, clickable → `/domain-tracker`
-
-Widgets only appear when there are items being tracked.
+Under **Needs attention**, the home page lists monitors that are down and certificates and domains that are inside their alert days. A link at the bottom shows how many monitors are up, and the badge in the header shows how many are down. See the Home Page topic.
 
 ---
 
@@ -267,8 +256,8 @@ All three monitor types integrate with the notification system:
 | Service still down (24h reminder) | Port Monitor | High |
 | Service recovered | Port Monitor | Normal |
 | Firmware update available | Firmware Tracker | Low |
-| SSL certificate expiring | SSL Certificates | Normal/High |
-| Domain registration expiring | Domain Tracker | Normal/High |
+| SSL certificate expiring | SSL Certificates | Normal (High at 7 days or less) |
+| Domain registration expiring | Domain Tracker | Normal (High at 7 days or less) |
 
 The 24-hour reminder repeats daily until the host/service recovers or the monitor is removed.
 
@@ -284,4 +273,4 @@ Configure notifications at Admin → Notifications or see the [Notifications](no
 - Shorter intervals (30s) for production services, longer (5min) for non-critical
 - The detail page heartbeat bar gives instant visual status at a glance
 - Check firmware weekly to stay on top of security patches
-- Notifications ensure you know about issues even when not looking at the dashboard
+- Notifications ensure you know about issues even when not looking at the home page

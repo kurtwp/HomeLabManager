@@ -27,6 +27,8 @@ An IP points to a device record via `device_id`. An IP without a linked device w
 | **All Linked IPs** | — | ✅ (lists all IPs for this device) |
 | **Notes** | Per-IP notes (separate) | Per-device notes (separate) |
 | **Tags** | Tags on the IP | Tags on the device |
+| **Address history** | ✅ Who has had the address, 30 days | — |
+| **Services** | ✅ Find and monitor services | Links to monitored services in the device list |
 | **Health Stats** | — | ✅ CPU, RAM, temp, uptime (Ubiquiti only) |
 | **PoE Power** | — | ✅ Per-port power consumption |
 | **Physical Location** | — | ✅ Room, rack, shelf |
@@ -36,8 +38,8 @@ An IP points to a device record via `device_id`. An IP without a linked device w
 
 - IP notes and device notes are **separate**. Adding a note on the IP detail page does not affect the device detail page, and vice versa.
 - Example use: IP notes might say "DHCP lease expires Friday" while device notes might say "Warranty expires 2025, purchased from Amazon."
-- The IP detail page is intentionally minimal — it shows network-level information.
-- The Device detail page is comprehensive — it shows hardware, health, and management information.
+- The IP detail page is about the address: who has had it, what runs on it and what is recorded for it.
+- The Device detail page is about the hardware: its details, health and management information.
 
 ## Linking
 
