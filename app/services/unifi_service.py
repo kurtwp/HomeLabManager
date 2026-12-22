@@ -16,6 +16,7 @@ from app.models.network import Network
 from app.models.ip_address import IPAddress, AssignmentType, IPStatus
 from app.models.device import Device, DeviceType
 from app.models.changelog import EntityType, ActionType
+from app.services import topology_service
 from app.services.changelog_service import log_change
 from app.services.drift_service import AUTOMATIC_SOURCES, follows_network, record_observations
 from app.services.jobs import one_at_a_time
@@ -281,6 +282,15 @@ def sync_networks(session: Session) -> dict:
 
 
 @one_at_a_time
+def _update_map(session: Session, errors: list[str]) -> None:
+    """Refresh the network map. A failure here must not lose the sync."""
+    try:
+        topology_service.refresh(session)
+    except Exception as e:
+        session.rollback()
+        errors.append(f"Network map: {e}")
+
+
 def sync_devices(session: Session) -> dict:
     """
     Pull network devices from UniFi and create/update local device records.
@@ -450,6 +460,7 @@ def sync_devices(session: Session) -> dict:
 
     record_observations(session, seen, "unifi")
     session.commit()
+    _update_map(session, errors)
     return {"created": created, "updated": updated, "errors": errors}
 
 
@@ -639,6 +650,7 @@ def sync_clients(session: Session) -> dict:
             f"Sample IPs: {', '.join(skipped_ips[:8])}"
         )
 
+    _update_map(session, errors)
     return {"created": created, "updated": updated, "skipped": skipped, "marked_inactive": marked_inactive, "errors": errors}
 
 

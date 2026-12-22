@@ -20,6 +20,7 @@ DASHBOARD = ("/", "dashboard", "Dashboard")
 NAVIGATION = [
     ("IPAM", "account_tree", [
         ("/networks", "lan", "Networks"),
+        ("/map", "device_hub", "Network Map"),
         ("/ips", "tag", "IP Addresses"),
         ("/records-check", "rule", "Records vs. Network"),
         ("/dhcp-leases", "schedule", "DHCP Leases"),
