@@ -11,6 +11,7 @@ from app.services.uptime_service import (
     check_host,
 )
 from app.pages.layout import page_layout
+from app.pages.theme import chart
 
 
 def render_uptime_detail(monitor_id: int):
@@ -199,7 +200,7 @@ def render_uptime_detail(monitor_id: int):
                         },
                         "grid": {
                             "left": "60",
-                            "right": "20",
+                            "right": "44",
                             "top": "30",
                             "bottom": "50",
                         },
@@ -254,7 +255,7 @@ def render_uptime_detail(monitor_id: int):
                         ],
                     }
 
-                    ui.echart(chart_options).classes("w-full h-72")
+                    chart(chart_options).classes("w-full h-72")
 
             time_range.on("update:model-value", lambda: render_chart())
             render_chart()

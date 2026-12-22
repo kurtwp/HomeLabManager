@@ -5,7 +5,7 @@ in the visitor's NiceGUI user storage, so it needs no database write and works
 for read-only accounts too.
 """
 
-from nicegui import app, ui
+from nicegui import app, context, ui
 
 THEMES = {"light": "light_mode", "slate": "contrast", "dark": "dark_mode"}
 DEFAULT_THEME = "slate"
@@ -150,6 +150,42 @@ def current_theme() -> str:
     return theme
 
 
+def paint_chart(options: dict, theme: str) -> dict:
+    """Set a chart's text and line colours for a theme.
+
+    ECharts draws on a canvas, so it can't follow the CSS variables by itself.
+    """
+    index = list(THEMES).index(theme)
+    fg, muted, line, card = (
+        f"rgb({TOKENS[name][index].replace(' ', ',')})" for name in ("fg", "muted", "line", "card")
+    )
+    if "legend" in options:
+        options["legend"].setdefault("textStyle", {})["color"] = fg
+        options["legend"]["inactiveColor"] = line
+    tooltip = options.setdefault("tooltip", {})
+    tooltip.update(backgroundColor=card, borderColor=line)
+    tooltip.setdefault("textStyle", {})["color"] = fg
+    for key in ("xAxis", "yAxis"):
+        if key in options:
+            axis = options[key]
+            axis.setdefault("axisLabel", {})["color"] = muted
+            axis.setdefault("nameTextStyle", {})["color"] = muted
+            axis.setdefault("axisLine", {}).setdefault("lineStyle", {})["color"] = line
+            axis.setdefault("splitLine", {}).setdefault("lineStyle", {})["color"] = line
+    for series in options.get("series", []):
+        if series.get("type") == "pie":
+            # ECharts outlines slice labels in white unless told not to
+            series.setdefault("label", {}).update(color=fg, textBorderWidth=0)
+        for item in series.get("markLine", {}).get("data", []):
+            item.setdefault("label", {})["color"] = muted
+    return options
+
+
+def chart(options: dict):
+    """A ``ui.echart`` in the current theme's colours. Use this instead of ui.echart."""
+    return ui.echart(paint_chart(options, current_theme()))
+
+
 def apply_theme():
     """Style the current page. Returns the dark-mode element the switcher drives."""
     theme = current_theme()
@@ -163,6 +199,10 @@ def theme_switcher(dark) -> None:
         app.storage.user["theme"] = name
         dark.value = name != "light"
         ui.run_javascript(f"document.documentElement.dataset.theme='{name}'")
+        for element in list(context.client.elements.values()):
+            if isinstance(element, ui.echart):
+                paint_chart(element.options, name)
+                element.update()
 
     with ui.row().classes("items-center gap-0 no-wrap").props('role=group aria-label="Theme"'):
         for name, icon in THEMES.items():

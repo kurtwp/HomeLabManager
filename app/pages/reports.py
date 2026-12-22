@@ -8,6 +8,7 @@ from app.models.device import Device, DeviceType
 from app.models.scan_log import ScanLog
 from app.services.network_service import get_network_utilization
 from app.pages.layout import page_layout
+from app.pages.theme import chart
 
 
 def render_reports():
@@ -46,9 +47,9 @@ def render_reports():
                                 "total": util["total"],
                             })
 
-                ui.echart({
+                chart({
                     "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
-                    "legend": {"data": ["Used", "Free"]},
+                    "legend": {"data": ["Used", "Free"], "top": 0},
                     "grid": {"left": "3%", "right": "4%", "bottom": "3%", "containLabel": True},
                     "xAxis": {"type": "category", "data": net_names},
                     "yAxis": {"type": "value", "name": "IP Addresses"},
@@ -129,7 +130,7 @@ def render_reports():
                     pie_data.append({"name": "Unclassified", "value": no_type_count})
 
                 if pie_data:
-                    ui.echart({
+                    chart({
                         "tooltip": {"trigger": "item", "formatter": "{b}: {c} ({d}%)"},
                         "legend": {"orient": "vertical", "left": "left"},
                         "series": [
