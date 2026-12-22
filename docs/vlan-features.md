@@ -19,7 +19,8 @@ VLANs are bound to networks (subnets) via the `vlan_id` field on each network re
 
 ### VLAN Filtering ✅
 
-- Networks can be filtered by VLAN ID via the device type/tag filters
+- On the Networks page, type for example `vlan 10` in **Filter subnets**
+- The Devices page has a **VLAN** filter
 - Search finds networks by name, CIDR, or description (which can include VLAN references)
 
 ### VLAN Assignment on Network Creation ✅
@@ -53,9 +54,9 @@ When creating a network (manually or via UniFi sync):
 
 **What it is:** User-defined attributes specifically on a VLAN entity (such as billing codes, support teams, switch fabrics).
 
-**Current limitation:** Custom fields exist for IPs, Devices, and Networks — but not for a dedicated VLAN entity. Since VLANs are an attribute of networks (not their own table), custom fields would attach to the network, not the VLAN directly.
+**Current limitation:** There is no VLAN entity to attach fields to, and custom fields are shown only on device pages.
 
-**Workaround:** Use custom fields on the Network entity and add VLAN-specific metadata there (e.g., a custom field called "Billing Code" on the network that uses that VLAN).
+**Workaround:** Record VLAN details in the network's **Network Notes** or tags.
 
 ---
 

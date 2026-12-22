@@ -1,6 +1,6 @@
 # Wake-on-LAN
 
-The **Wake-on-LAN (WOL)** feature lets you remotely power on devices from their detail page by sending a magic packet.
+The **Wake-on-LAN (WOL)** feature lets you remotely power on devices by sending a magic packet.
 
 ## How It Works
 
@@ -12,6 +12,8 @@ Wake-on-LAN sends a special "magic packet" (6 bytes of `0xFF` followed by the ta
 2. If the device has a valid MAC address, a green **Wake on LAN** button appears below the header
 3. Click the button to send the magic packet
 4. A notification confirms whether the packet was sent
+
+You can also wake a machine with **Wake** on its IP address page (when a MAC is recorded), or on the home page when a ping monitor for it is down.
 
 ## Requirements
 

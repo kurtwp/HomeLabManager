@@ -2,6 +2,8 @@
 
 The **Discovery** group in the side menu provides the network scanning and device discovery tools available in the Home Lab Manager.
 
+> **Which scans feed Records vs. network?** Only the **Scan** button on a network, **Scan now** on the home page, scheduled scans and UniFi syncs. The Nmap Scanner and Ping Scan pages save addresses, but the Records vs. network page and the home page do not compare what they saw with your records.
+
 ---
 
 ## Menu Items
@@ -40,6 +42,8 @@ The **Discovery** group in the side menu provides the network scanning and devic
 - Detects duplicates by MAC address and hostname
 - Tags IPs with source (`unifi_client`, `unifi_device`)
 - Infrastructure devices get their management IPs linked
+
+A sync runs in the background, so you can leave the page and come back to the result.
 
 **Debug:** Expandable "Raw API Data" section shows actual JSON responses from the controller.
 
@@ -157,7 +161,7 @@ See [DHCP Lease Viewer](dhcp-leases) for full documentation.
 
 **Workflow for Non-UniFi Users:**
 1. Add networks manually or via CIDR
-2. Run a Ping Scan to discover active hosts
+2. Press **Scan** on the network (or run a Ping Scan) to discover active hosts
 3. Run SNMP Scan on the discovered IPs
 4. Click "Create/Update Device" on each responding device
 5. Result: full device inventory with types, manufacturers, and locations — no UniFi required
@@ -238,15 +242,16 @@ See [DHCP Lease Viewer](dhcp-leases) for full documentation.
 - Uses APScheduler background scheduler
 
 **How it works:**
-- Scheduled jobs run `nmap -sn` on the configured network CIDR
+- Scheduled jobs run the same scan as the **Scan** button: `nmap -sn`, or ping if `nmap` is not installed
 - Discovered hosts are added to the database automatically
-- Missing hosts are marked inactive (respecting DHCP range and recent-seen protection)
+- Missing hosts are marked inactive, except static addresses and addresses seen in the last hour
+- What a scheduled scan changed appears on the home page under **Changed in the last 24 hours**
 
 ---
 
 ## MAC OUI Fingerprinting
 
-**Where:** Shown on the IP detail page in the Details card.
+**Where:** Shown on the IP detail page in the Record card.
 
 **What it does:** Resolves the first 3 bytes of a MAC address to the manufacturer/vendor name using the IEEE OUI database.
 
@@ -276,7 +281,7 @@ See [DHCP Lease Viewer](dhcp-leases) for full documentation.
 ## Recommended Workflow
 
 1. **First time setup:** Sync from UniFi (if available) or manually add a network
-2. **Initial discovery:** Run a Ping Scan or use the Network scan button
+2. **Initial discovery:** Press **Scan** on the network, or run a Ping Scan
 3. **Detailed info:** Run nmap Service + OS detection on specific IPs of interest
 4. **SNMP:** Query managed switches/servers that have SNMP enabled
 5. **Ongoing:** Set up scheduled scans for continuous discovery

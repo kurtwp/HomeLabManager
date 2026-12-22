@@ -1,6 +1,6 @@
 # History Tab
 
-The **History** tab provides a complete audit trail of every change made to your home lab inventory. Every time a network, IP, device, tag, or documentation article is created, updated, or deleted, it's logged here with full before/after details.
+The **History** tab is the change log for networks, IP addresses and devices. Not every change is recorded: see **What Gets Logged**.
 
 ## Accessing the History Tab
 
@@ -36,7 +36,7 @@ Two filter dropdowns are available and auto-refresh the list when changed:
 
 | Filter | Options |
 |--------|---------|
-| Entity Type | All, Network, IP Address, Device, Documentation, Tag |
+| Entity Type | All, Network, IP Address, Device, Documentation, Tag (nothing is logged for Documentation or Tag yet) |
 | Action | All, Created, Updated, Deleted |
 
 Combine both filters to narrow results (e.g. show only deleted devices, or only network updates).
@@ -60,15 +60,15 @@ The **Clear All** button removes every changelog entry. A confirmation dialog sh
 
 ## What Gets Logged
 
-The system automatically logs changes for these entity types:
+Changes are logged for these types:
 
 | Entity Type | Logged Actions |
 |-------------|---------------|
 | Network | Create, update (name, CIDR, VLAN, DHCP range, etc.), delete |
 | IP Address | Create, update (hostname, status, assignment type, etc.), delete |
 | Device | Create, update (name, type, location, etc.), delete |
-| Documentation | Create, update, delete |
-| Tag | Create, update, delete |
+
+Changes to tags and documentation articles are not logged. Neither are bulk **Delete All**, CSV imports, or the status, name and MAC changes a network scan makes to existing records. A scan's changes are shown by **Show changes** after the scan and on the home page. New addresses found by a scan are logged.
 
 ### What's Stored Per Entry
 
@@ -86,14 +86,14 @@ The system automatically logs changes for these entity types:
 ## Important Notes
 
 - **Changelog survives deletion** — when you delete an IP or device, the history entries for that item remain. This is intentional for audit purposes.
-- **Bulk deletes** — using "Delete All" on the IPs or Devices page removes the items but preserves their changelog history.
+- **Bulk deletes** — using "Delete All" on the IPs or Devices page removes the items and keeps their earlier history, but adds no entry for the delete.
 - **No undo** — the changelog is read-only. It records what happened but cannot revert changes.
-- **Automatic logging** — changes are logged by the service layer. No manual action is needed to create history entries.
+- **Automatic logging** — no manual action is needed to create history entries.
 
 ## Tips
 
 - Check History after running a sync or scan to see what was added/changed
 - Use the Entity Type filter to review all changes to a specific type (e.g. all network modifications)
 - Set up a retention policy to keep the changelog from growing too large over time
-- The "Deleted" filter is useful for finding items that were accidentally removed
+- The "Deleted" filter is useful for finding items that were removed one at a time
 - Before/after diffs make it easy to audit configuration changes

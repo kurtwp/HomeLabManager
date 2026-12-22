@@ -93,7 +93,7 @@ Track where the device lives physically:
 ### Warranty & Lifecycle
 Track device lifecycle dates:
 - **Purchase Date** — when the device was bought
-- **Warranty Expiry** — when warranty ends (dashboard warns at 30 days)
+- **Warranty Expiry** — when warranty ends (the home page warns 30 days ahead)
 - **End of Life Date** — when vendor stops supporting the product
 
 ### Custom Fields
@@ -121,7 +121,7 @@ Actions:
 - **IP Addresses** — a device can have multiple IPs linked to it. These show on the device detail page and the IP list.
 - **Tags** — shared tag system across devices, networks, and IPs for unified filtering.
 - **UniFi Sync** — when syncing from UniFi, discovered infrastructure devices (APs, switches, gateways) are automatically created or updated in the devices list.
-- **Dashboard** — the home page shows the device count, and lists warranties that have ended or end within 30 days.
+- **Home page** — shows the device count, and lists warranties that have ended or end within 30 days.
 - **Custom Fields** — extend the device model with any additional fields you need.
 
 ## Tips

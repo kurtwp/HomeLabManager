@@ -1,6 +1,6 @@
 # Warranty & Lifecycle Tracking
 
-Track purchase dates, warranty expiration, and end-of-life dates for your devices. Get dashboard warnings when warranties are about to expire.
+Track purchase dates, warranty expiration, and end-of-life dates for your devices. The home page warns you when warranties are about to expire.
 
 ## How It Works
 
@@ -24,15 +24,9 @@ A status indicator shows:
 - ⚡ Orange — warranty expires within 30 days
 - ⚠️ Red — warranty already expired
 
-## Dashboard Widget
+## On the Home Page
 
-The main dashboard shows a warning card when devices have expiring or expired warranties (within 30 days):
-
-- Orange left-border card with count of affected devices
-- Lists device names with days until/since expiry
-- Shows up to 5 devices, with "...and N more" for larger lists
-
-The widget only appears when there are devices with warranty dates approaching or past expiration.
+A warranty that ends within 30 days, or has already ended, has a row under **Needs attention**. It shows the days left (or **Today** or **Expired**) and a **View** button that opens the device.
 
 ## Tips
 

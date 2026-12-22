@@ -15,7 +15,7 @@ Open **Devices → MAC Watchlist** in the side menu, or navigate to `/mac-watchl
 1. You build a list of known/approved MAC addresses (your devices)
 2. After each UniFi sync or network scan, new MACs are discovered
 3. Any MAC not on the known list is flagged as "unknown"
-4. Unknown devices appear on the dashboard and the MAC Watchlist page
+4. Unknown devices appear on the home page and the MAC Watchlist page
 
 ## Page Layout
 
@@ -55,20 +55,17 @@ Click **Add MAC** and enter:
 - Name (friendly label)
 - Notes (optional)
 
-## Dashboard Warning
+## On the Home Page
 
-When unknown MACs are detected, an orange warning card appears on the dashboard:
-- Shows count of unknown devices
-- Lists the first 3 with MAC, hostname, and IP
-- Clickable — navigates to the MAC Watchlist page
+Each unknown device has a row under **Needs attention**, with its address, network, MAC and manufacturer. **Name and trust** adds it to the known list, and **Open** shows the address. After three rows, the rest are summed up in one.
 
-The warning only shows when you have at least one entry in your known list (otherwise it would flag everything).
+These rows appear only when you have at least one entry in your known list (otherwise every device would be flagged).
 
 ## Typical Workflow
 
 1. **Initial setup:** Run a UniFi sync or network scan to discover all current devices
 2. **Approve all:** Click "Approve All Current" to baseline your network
-3. **Ongoing:** After future scans, check the dashboard for unknown devices
+3. **Ongoing:** After future scans, check the home page for unknown devices
 4. **Investigate:** When something unknown appears, look at the manufacturer and hostname
 5. **Approve or act:** If it's legit, approve it. If not, investigate further.
 

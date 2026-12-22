@@ -37,7 +37,7 @@ The CSV must have a header row with the following columns:
 | address | Yes | IP address (e.g. `192.168.1.100`) |
 | hostname | No | DNS name or label |
 | mac_address | No | MAC in `AA:BB:CC:DD:EE:FF` format |
-| assignment_type | No | `static`, `dhcp`, or `reserved` |
+| assignment_type | No | `static`, `dhcp`, or `reserved` (`dhcp` if missing or not recognized) |
 | notes | No | Free text |
 
 ### Import Behavior
@@ -46,6 +46,7 @@ The CSV must have a header row with the following columns:
 - **Duplicate handling** — existing IPs (same address) are automatically skipped
 - **File size limit** — 5 MB maximum
 - **Results** — after upload, shows count of added, skipped, and any errors
+- **History** — imported addresses are not recorded on the History page
 
 ### Import Steps
 

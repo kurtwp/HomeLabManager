@@ -54,7 +54,6 @@ Tags show up as color-coded chips throughout the application:
 - On device cards in the Devices list
 - On IP cards in the IPs list
 - On network cards in the Networks list
-- In the Dashboard's recently modified section
 - In filter dropdowns on the IPs, Devices, and Networks pages
 
 ### Filtering by Tag

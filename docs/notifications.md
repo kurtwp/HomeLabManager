@@ -65,7 +65,7 @@ The webhook sends a JSON POST with this structure:
 }
 ```
 
-Works with Slack incoming webhooks, Discord webhooks (with a formatting adapter), n8n, Home Assistant, or any custom HTTP endpoint.
+Slack (`hooks.slack.com`) and Discord (`discord.com/api/webhooks`) URLs are recognized and get a message in their own format instead. Other URLs, such as n8n or Home Assistant, get the JSON above.
 
 ### Pushover
 
@@ -96,18 +96,18 @@ NOTIFY_TELEGRAM_CHAT_ID=your_chat_id
 
 ## Alert Triggers
 
-The following events automatically send notifications:
+These alerts are sent today:
 
-| Event | Priority | When |
+| Alert | Priority | When |
 |-------|----------|------|
-| 🔴 Host Down | High | An uptime-monitored host stops responding |
-| 🟢 Host Recovered | Normal | A previously-down host comes back online |
-| 📦 Firmware Update | Low | A new firmware version is detected for a UniFi device |
-| 🆕 New Device | Normal | An unknown MAC address is seen on the network |
-| ⚠️ Capacity Warning | Normal | IP usage on a network exceeds the threshold |
-| 🔍 Scan Complete | Low | A scheduled network scan finishes |
-| 🔒 SSL Check Failed | High | An SSL certificate check encounters an error |
-| 🌐 Domain Check Failed | Normal | A domain WHOIS lookup fails |
+| 🔴 Host Down | High | A monitored host or port stops responding |
+| ⏰ Still down | High | Every 24 hours while it stays down |
+| 🟢 Host Recovered | Normal | A previously down host or port answers again |
+| 📦 Firmware Update | Low | A new firmware version is detected for a UniFi device or application |
+| 🔒 Certificate expiring | Normal (High at 7 days or less) | A certificate enters its alert days |
+| 🌐 Domain expiring | Normal (High at 7 days or less) | A domain enters its alert days |
+
+The Notifications page also lists **New Device**, **Capacity Warning**, **Scan Complete**, **SSL Check Failed** and **Domain Check Failed**. Nothing sends these yet. Webhook Triggers can report finished scans and unknown MAC addresses.
 
 ## Per-Event Preferences
 
@@ -116,7 +116,9 @@ You can control which channels receive notifications for each event type indepen
 - Rows = event types (Host Down, Firmware Update, etc.)
 - Columns = enabled channels (Email, Webhook, Pushover, Telegram)
 
-Uncheck a channel for an event to silence it without disabling the entire channel. For example, you might want "Host Down" alerts via Telegram but "Scan Complete" only via email.
+Uncheck a channel for an event to silence it without disabling the entire channel. For example, you might want "Host Down" alerts via Telegram but "Firmware Update" only via email.
+
+These choices apply to **Host Down**, **Host Recovered** and **Firmware Update**. The "still down" reminder and the certificate and domain expiry alerts go to every enabled channel.
 
 > Preferences are stored in the database and take effect immediately — no restart needed.
 
@@ -126,10 +128,10 @@ On the Notifications page, use the **Send Test** button to verify your configura
 
 ## Notification History
 
-The bottom of the Notifications page shows a history log of all sent notifications:
+The bottom of the Notifications page shows the last 30 notifications:
 
 - Timestamp
-- Channel used (email, webhook, pushover)
+- Channel used (email, webhook, Pushover, Telegram)
 - Subject/message
 - Success or failure (with error details)
 
@@ -143,7 +145,7 @@ This helps troubleshoot delivery issues without checking external services.
 4. When a new update is first detected, a notification fires
 5. The **SSL checker** runs every 12 hours and verifies certificate validity
 6. The **domain checker** runs daily and verifies WHOIS expiry dates
-7. Per-event preferences are checked before sending — disabled channels are skipped
+7. For Host Down, Host Recovered and Firmware Update, per-event preferences are checked before sending
 8. All notifications are logged to the database regardless of delivery success
 
 ## Tips
@@ -153,4 +155,4 @@ This helps troubleshoot delivery issues without checking external services.
 - Pushover is ideal for mobile push notifications with sound alerts
 - Use Gmail app passwords or a dedicated SMTP relay for email reliability
 - Check the notification history if alerts aren't arriving — errors are logged there
-- Restart the application after changing `.env` notification settings
+- Changes to notification settings take effect without a restart
