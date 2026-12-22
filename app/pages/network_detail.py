@@ -8,6 +8,7 @@ from app.pages.subnet_grid import render_subnet_grid
 from app.services.network_service import get_network_by_id, get_network_utilization, update_network
 from app.services.ip_service import get_ips_for_network
 from app.services.scanner import resolve_hostname
+from app.services.permissions import admin_only
 
 
 def render_network_detail(network_id: int):
@@ -145,6 +146,7 @@ def render_network_detail(network_id: int):
             # IP table with hostname refresh
             with ui.row().classes("items-center justify-between mt-4"):
                 ui.label("IP Addresses").classes("text-xl font-semibold")
+                @admin_only
                 def refresh_hostnames():
                     with get_session() as s:
                         fresh_ips = get_ips_for_network(s, network_id)

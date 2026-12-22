@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from config import DATABASE_URL
+from app.services.permissions import admin_only
 
 
 def _get_db_path() -> Path:
@@ -124,6 +125,7 @@ def list_backups() -> list[dict]:
     return backups
 
 
+@admin_only
 def delete_backup(backup_filename: str) -> bool:
     """Delete a specific backup file."""
     backup_dir = get_backup_dir()

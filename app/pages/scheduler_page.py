@@ -10,6 +10,7 @@ from app.services.scheduler import (
     remove_scan_job,
 )
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_scheduler():
@@ -97,6 +98,7 @@ def render_scheduler():
                         interval_options, value=60, label="Frequency"
                     ).classes("w-48")
 
+                    @admin_only
                     def schedule_scan():
                         if not net_select.value:
                             ui.notify("Select a network", type="warning")

@@ -7,6 +7,7 @@ from nicegui import ui
 from app.database.db import get_session_direct as get_session
 from app.services.network_service import get_all_networks
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_nmap():
@@ -93,6 +94,7 @@ def render_nmap():
 
                     quick_results = ui.column().classes("w-full mt-4")
 
+                    @admin_only
                     def run_quick_scan():
                         target = target_input.value
                         if not target:
@@ -173,6 +175,7 @@ def render_nmap():
 
                     custom_results = ui.column().classes("w-full mt-4")
 
+                    @admin_only
                     def run_custom_scan():
                         if not cmd_input.value:
                             ui.notify("Enter nmap arguments", type="warning")
@@ -311,6 +314,7 @@ def _render_nmap_results(result, cmd_str, results_container):
 
             # Save to DB button
             if host_blocks:
+                @admin_only
                 def save_nmap_to_db():
                     from app.database.db import get_session_direct
                     from app.models.ip_address import IPAddress, AssignmentType, IPStatus

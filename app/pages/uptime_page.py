@@ -12,6 +12,7 @@ from app.services.uptime_service import (
 )
 from app.services.oui_service import lookup_manufacturer
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_uptime():
@@ -137,6 +138,7 @@ def render_uptime():
                                 ui.label(f"Every {host.check_interval}s").classes("text-xs text-gray-400")
 
                                 # Quick check button
+                                @admin_only
                                 def do_quick_check(h=host):
                                     is_up, latency = check_host(h.ip_address)
                                     status = "UP" if is_up else "DOWN"

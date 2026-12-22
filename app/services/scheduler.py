@@ -8,6 +8,7 @@ from apscheduler.triggers.cron import CronTrigger
 from app.database.db import get_session
 from app.services.scanner import scan_network
 from app.models.network import Network
+from app.services.permissions import admin_only
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +79,7 @@ def add_scan_job(
     return job_id
 
 
+@admin_only
 def remove_scan_job(network_id: int) -> bool:
     """Remove a scheduled scan job for a network."""
     job_id = f"scan_network_{network_id}"

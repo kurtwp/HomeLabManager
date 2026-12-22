@@ -46,10 +46,14 @@ from app.pages.firmware_page import render_firmware
 from app.pages.settings_page import render_settings
 from app.pages.backup_page import render_backup
 from app.services.scheduler import start_scheduler, stop_scheduler
+from app.services.permissions import AuthMiddleware
 
 # Mount REST API alongside NiceGUI
 import app.api.app  # noqa: F401 — mounts /api routes on the NiceGUI Starlette app
 
+
+# Require login (once an account exists) and keep viewers off admin pages
+nicegui_app.add_middleware(AuthMiddleware)
 
 # Initialize databases and seed defaults
 init_db()

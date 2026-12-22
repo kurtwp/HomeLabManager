@@ -2,6 +2,8 @@
 
 from nicegui import ui
 
+from app.services.permissions import can_write
+
 
 def is_admin() -> bool:
     """Check if the current user has admin role."""
@@ -18,6 +20,8 @@ def page_layout(title: str = "Home Lab Manager"):
     if is_auth_enabled() and not app.storage.user.get("authenticated"):
         ui.navigate.to("/login")
         return
+
+    admin = can_write()  # viewers don't see links to admin-only pages
 
     # Persist dark mode preference per user using NiceGUI's storage
     is_dark = app.storage.user.get("dark_mode", True)
@@ -51,15 +55,19 @@ def page_layout(title: str = "Home Lab Manager"):
             # Discovery dropdown (UniFi, SNMP, Nmap, Ping, Scheduler)
             with ui.button("Discovery").props("flat color=white no-caps").classes("nav-btn"):
                 with ui.menu():
-                    ui.menu_item("UniFi Sync (Local)", lambda: ui.navigate.to("/unifi"))
+                    if admin:
+                        ui.menu_item("UniFi Sync (Local)", lambda: ui.navigate.to("/unifi"))
                     ui.menu_item("Site Manager (Cloud)", lambda: ui.navigate.to("/site-manager"))
                     ui.separator()
                     ui.menu_item("Firewall Rules", lambda: ui.navigate.to("/firewall"))
                     ui.menu_item("DHCP Leases", lambda: ui.navigate.to("/dhcp-leases"))
                     ui.separator()
-                    ui.menu_item("SNMP Discovery", lambda: ui.navigate.to("/snmp"))
-                    ui.menu_item("Nmap Scanner", lambda: ui.navigate.to("/nmap"))
-                    ui.menu_item("Ping Scan", lambda: ui.navigate.to("/ping-scan"))
+                    if admin:
+                        ui.menu_item("SNMP Discovery", lambda: ui.navigate.to("/snmp"))
+                    if admin:
+                        ui.menu_item("Nmap Scanner", lambda: ui.navigate.to("/nmap"))
+                    if admin:
+                        ui.menu_item("Ping Scan", lambda: ui.navigate.to("/ping-scan"))
                     ui.separator()
                     ui.menu_item("Scheduled Scans", lambda: ui.navigate.to("/scheduler"))
 
@@ -104,7 +112,8 @@ def page_layout(title: str = "Home Lab Manager"):
                     ui.menu_item("Phone Numbers", lambda: ui.navigate.to("/pstn/numbers"))
                     ui.menu_item("Customers", lambda: ui.navigate.to("/pstn/customers"))
                     ui.separator()
-                    ui.menu_item("Bulk Import", lambda: ui.navigate.to("/pstn/import"))
+                    if admin:
+                        ui.menu_item("Bulk Import", lambda: ui.navigate.to("/pstn/import"))
                     ui.menu_item("Export", lambda: ui.navigate.to("/pstn/export"))
                     ui.separator()
                     ui.menu_item("Audit Trail", lambda: ui.navigate.to("/pstn/audit"))
@@ -127,10 +136,13 @@ def page_layout(title: str = "Home Lab Manager"):
                     ui.menu_item("Archived Notes", lambda: ui.navigate.to("/archived-notes"))
                     ui.separator()
                     ui.menu_item("Notifications", lambda: ui.navigate.to("/notifications"))
-                    ui.menu_item("Webhook Triggers", lambda: ui.navigate.to("/webhook-triggers"))
-                    ui.menu_item("Users", lambda: ui.navigate.to("/users"))
+                    if admin:
+                        ui.menu_item("Webhook Triggers", lambda: ui.navigate.to("/webhook-triggers"))
+                    if admin:
+                        ui.menu_item("Users", lambda: ui.navigate.to("/users"))
                     ui.menu_item("Settings", lambda: ui.navigate.to("/settings"))
-                    ui.menu_item("Backup & Restore", lambda: ui.navigate.to("/backup"))
+                    if admin:
+                        ui.menu_item("Backup & Restore", lambda: ui.navigate.to("/backup"))
 
             search_input = ui.input(placeholder="Search...").props(
                 'dense outlined dark color="white"'

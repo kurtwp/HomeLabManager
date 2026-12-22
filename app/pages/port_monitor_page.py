@@ -11,6 +11,7 @@ from app.services.uptime_service import (
     check_port,
 )
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_port_monitor():
@@ -94,6 +95,7 @@ def render_port_monitor():
                                 ui.label(f"Every {host.check_interval}s").classes("text-xs text-gray-400")
 
                                 # Quick check button
+                                @admin_only
                                 def do_quick_check(h=host):
                                     p = getattr(h, 'port', None) or 80
                                     is_up, latency = check_port(h.ip_address, p)

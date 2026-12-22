@@ -14,6 +14,7 @@ from app.models.ip_address import IPAddress, AssignmentType, IPStatus
 from app.models.network import Network
 from app.services.network_service import get_all_networks
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_ping_scan():
@@ -57,6 +58,7 @@ def render_ping_scan():
 
         results_container = ui.column().classes("w-full mt-4")
 
+        @admin_only
         def run_ping_scan():
             target = target_input.value
             if not target:

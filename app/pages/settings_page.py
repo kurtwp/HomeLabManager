@@ -6,6 +6,7 @@ from pathlib import Path
 from nicegui import ui
 
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only, can_write
 
 ENV_FILE = Path(__file__).parent.parent.parent / ".env"
 
@@ -134,6 +135,14 @@ def render_settings():
     """Render the settings page."""
     page_layout()
 
+    if not can_write():
+        # Settings hold API keys and passwords; viewers only get their own password form.
+        with ui.column().classes("page-container w-full"):
+            ui.label("Settings").classes("text-3xl font-bold")
+            from app.pages.login_page import render_change_password
+            render_change_password()
+        return
+
     env_values = _read_env()
 
     with ui.column().classes("page-container w-full"):
@@ -187,7 +196,7 @@ def render_settings():
                                     value=current_value,
                                 ).classes("w-full")
 
-                            ui.label(field["desc"]).classes("text-xs text-gray-400 -mt-1")
+                            ui.label(field["desc"]).classes("text-xs text-gray-400 mt-1")
 
                         field_inputs[key] = (inp, field_type)
 
@@ -195,6 +204,7 @@ def render_settings():
         ui.separator().classes("my-4")
 
         with ui.row().classes("w-full justify-end gap-4"):
+            @admin_only
             def save_settings():
                 new_values = {}
                 for key, (inp, ftype) in field_inputs.items():
@@ -217,6 +227,7 @@ def render_settings():
                 except Exception as e:
                     ui.notify(f"Error saving settings: {e}", type="negative")
 
+            @admin_only
             def reset_form():
                 fresh_values = _read_env()
                 for key, (inp, ftype) in field_inputs.items():

@@ -13,6 +13,7 @@ from app.services.notification_service import (
     EVENT_TYPES,
 )
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_notifications():
@@ -87,6 +88,7 @@ NOTIFY_PUSHOVER_USER=your_user_key""", language="bash").classes("w-full")
 
             test_result = ui.label("").classes("text-sm mt-2")
 
+            @admin_only
             def send_test():
                 if not is_notifications_enabled():
                     ui.notify("Notifications are disabled", type="warning")

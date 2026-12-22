@@ -14,6 +14,7 @@ from app.services.unifi_service import is_configured
 from app.services import site_manager_service
 from app.database.db import get_session_direct as get_session
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_firmware():
@@ -51,6 +52,7 @@ def render_firmware():
 
         firmware_container = ui.column().classes("w-full mt-4 gap-4")
 
+        @admin_only
         def run_firmware_check():
             check_result.text = "Checking..."
             spinner.visible = True

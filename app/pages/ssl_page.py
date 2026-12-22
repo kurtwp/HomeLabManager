@@ -12,6 +12,7 @@ from app.services.ssl_service import (
     check_certificate,
 )
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_ssl_tracker():
@@ -39,6 +40,7 @@ def render_ssl_tracker():
 
         certs_container = ui.column().classes("w-full mt-4 gap-3")
 
+        @admin_only
         def do_check_all():
             ui.notify("Checking all certificates...", type="info")
             result = refresh_all_certificates()
@@ -143,6 +145,7 @@ def render_ssl_tracker():
                         if cert.last_error:
                             ui.label(f"Error: {cert.last_error}").classes("text-xs text-red mt-1")
 
+        @admin_only
         def do_refresh_one(cert_id):
             result = refresh_certificate(session, cert_id)
             if result["success"]:
@@ -180,6 +183,7 @@ def render_ssl_tracker():
         # Quick test
         test_result = ui.label("").classes("text-sm mt-2")
 
+        @admin_only
         def test_cert():
             if not add_host.value:
                 ui.notify("Enter a host", type="warning")
