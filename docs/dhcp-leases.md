@@ -2,7 +2,7 @@
 
 **Purpose:** View active DHCP leases and statically assigned clients on your UniFi network.
 
-**Access:** Discovery → DHCP Leases, or `/dhcp-leases`
+**Access:** IPAM → DHCP Leases, or `/dhcp-leases`
 
 ---
 

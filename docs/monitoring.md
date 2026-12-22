@@ -1,8 +1,8 @@
 # Monitoring
 
-The **Monitor** menu provides continuous monitoring of your infrastructure — checking host availability, service ports, and firmware versions. All monitors share the same underlying engine with configurable intervals, retries, notifications, and historical graphing.
+The **Monitoring** pages provide continuous monitoring of your infrastructure — checking host availability, service ports, and firmware versions. All monitors share the same underlying engine with configurable intervals, retries, notifications, and historical graphing.
 
-Access via the **Monitor** dropdown in the top navigation bar.
+Open **Monitoring** in the side menu. The Firmware Tracker is under **Devices**. A badge in the header shows how many monitored hosts are down.
 
 ## Menu Items
 
@@ -20,7 +20,7 @@ Access via the **Monitor** dropdown in the top navigation bar.
 
 **Purpose:** Continuously ping hosts to verify they're reachable on the network.
 
-**Access:** Monitor → Uptime Monitor, or `/uptime`
+**Access:** Monitoring → Uptime Monitor, or `/uptime`
 
 ### Adding a Monitor
 
@@ -72,7 +72,7 @@ Click any host card to see `/uptime/{id}`:
 
 **Purpose:** Check that specific TCP services are responding (HTTP, SSH, DNS, databases, etc.).
 
-**Access:** Monitor → Port Monitor, or `/port-monitor`
+**Access:** Monitoring → Port Monitor, or `/port-monitor`
 
 ### Adding a Port Monitor
 
@@ -138,7 +138,7 @@ A host can respond to ping while a service on it is down — that's why you'd mo
 
 **Purpose:** Monitor TLS/SSL certificate expiry dates on internal HTTPS services.
 
-**Access:** Monitor → SSL Certificates, or `/ssl-tracker`
+**Access:** Monitoring → SSL Certificates, or `/ssl-tracker`
 
 **Features:**
 - Checks any host:port for certificate details (works with self-signed certs)
@@ -158,7 +158,7 @@ See [SSL Tracker](ssl-tracker) for full documentation.
 
 **Purpose:** Monitor domain registration expiry dates via WHOIS lookup.
 
-**Access:** Monitor → Domain Tracker, or `/domain-tracker`
+**Access:** Monitoring → Domain Tracker, or `/domain-tracker`
 
 **Features:**
 - WHOIS-based lookup for registrar, creation/expiry dates, name servers
@@ -178,7 +178,7 @@ See [Domain Tracker](domain-tracker) for full documentation.
 
 **Purpose:** Monitor UniFi device firmware versions and get notified of available updates.
 
-**Access:** Monitor → Firmware Tracker, or `/firmware`
+**Access:** Devices → Firmware Tracker, or `/firmware`
 
 The Firmware Tracker monitors two distinct things:
 
@@ -272,7 +272,7 @@ All three monitor types integrate with the notification system:
 
 The 24-hour reminder repeats daily until the host/service recovers or the monitor is removed.
 
-Configure notifications at Tools → Notifications or see the [Notifications](notifications) documentation.
+Configure notifications at Admin → Notifications or see the [Notifications](notifications) documentation.
 
 ---
 

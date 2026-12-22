@@ -4,7 +4,7 @@ A self-hosted IP address management (IPAM) and equipment tracking application fo
 
 ## Features
 
-- **Network/VLAN tracking** with visual subnet maps showing IP allocation
+- **Network/VLAN tracking** with clickable subnet maps showing IP allocation
 - **Device inventory** with type categorization and manufacturer/model info
 - **IP address management** — static, DHCP, reserved assignments with status tracking
 - **Network scanning** — discover hosts via nmap or ICMP, auto-add/remove IPs, resolve hostnames
@@ -22,6 +22,13 @@ A self-hosted IP address management (IPAM) and equipment tracking application fo
 - **Scheduled scans** — automatic network discovery, firmware checks, SSL/domain monitoring
 - **REST API** — FastAPI-powered JSON API for Home Assistant, Grafana, Ansible, and custom integrations
 - **Database migrations** — Alembic-managed schema versioning
+
+## Interface
+
+- **Side menu** grouped into IPAM, Devices, Discovery, Monitoring, Notes & Docs, Telephony, Data and Admin, with the Dashboard at the top. Viewers don't see links to admin-only pages.
+- **Quick search** in the header (Ctrl+K or Cmd+K) for networks, IP addresses, devices and docs
+- **Themes** — Light, Slate (default) and Dark, remembered for each browser
+- **Monitor status** in the header showing whether any monitored host is down
 
 ## Screenshots
 
@@ -88,7 +95,7 @@ HomeLabManager/
 │   ├── alembic.ini
 │   ├── env.py
 │   └── versions/
-├── static/custom.css          # Custom styles
+├── static/                    # Fonts (Inter, JetBrains Mono) and custom.css
 └── app/
     ├── database/db.py         # SQLAlchemy setup, get_session() context manager
     ├── models/                # ORM models (Network, IP, Device, Tag, User, etc.)

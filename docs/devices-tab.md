@@ -4,35 +4,37 @@ The **Devices** tab lets you manage all physical and virtual devices in your hom
 
 ## Accessing the Devices Tab
 
-Click the **Devices** dropdown in the top navigation bar. The menu shows:
+Open **Devices** in the side menu. It contains:
 
 - **All Devices** — full device list (`/devices`)
-- **Per-type categories** — dynamically lists device types that have at least one device, with a count (e.g. "Switch (3)")
+- **Per-type shortcuts** — listed under All Devices for each device type that has at least one device, with a count (e.g. "Switch (3)")
 - **Unclassified** — devices without an assigned type
-- **Manage Device Types** — create and edit device categories (`/device-types`)
+- **Device Types** — create and edit device categories (`/device-types`)
 
 ## Device List
 
-The main devices page displays all devices as cards. Each card shows:
+The main devices page has a **Cards / Table** switch (the choice is remembered). Both views show:
 
-- **Icon** — based on the device type's configured Material icon
-- **Name** — clickable to open the device detail page
-- **Device Type** — shown as a badge (e.g. "Switch", "Access Point")
-- **Tags** — color-coded chips for organization
-- **IP Addresses** — up to two associated IPs shown inline, with a "+N more" indicator
-- **Manufacturer and Model** — displayed when available
-- **IP count badge** — total number of IPs linked to the device
+- **Name** — click to open the device detail page
+- **Status** — Online if any of its addresses is active, Offline if it only has inactive ones
+- **Device Type**, **tags** and **IP addresses**
+- **Manufacturer and Model** — when available
+- **Services** — ports watched by the [Port Monitor](monitoring.md) on the device's addresses, as links that open the service
+
+Cards also show the device type's icon and VLAN badges.
 
 ### Filtering
 
-Two filter dropdowns are available above the list:
+Four filters are available above the list:
 
 | Filter | Purpose |
 |--------|---------|
 | Device Type | Show only devices of a specific type |
+| VLAN | Show only devices with an address in a specific network |
+| Status | Show only Online or Offline devices |
 | Tag | Show only devices with a specific tag |
 
-URL-based category filtering is also supported. Navigating from the Devices dropdown menu pre-filters the list (e.g. `/devices?category=type_5`).
+URL-based category filtering is also supported. The per-type shortcuts in the side menu pre-filter the list (e.g. `/devices?category=type_5`).
 
 ### Adding a Device
 
@@ -50,7 +52,7 @@ Click **Add Device** to open the creation dialog:
 
 ### Deleting Devices
 
-- **Individual** — click the red trash icon on any device card (with confirmation)
+- **Individual** — click the red trash icon on any device card or table row (with confirmation)
 - **Bulk** — the "Delete All" button removes every device (with confirmation warning)
 
 When a device is deleted, its notes are archived with the original device name for future reference. Archived notes don't appear on other devices but remain searchable.
@@ -99,7 +101,7 @@ Any custom fields defined for the "device" entity type are shown and editable he
 
 ## Device Types
 
-Accessed via **Devices → Manage Device Types** (`/device-types`), this page lets you define the categories used to classify devices.
+Accessed via **Devices → Device Types** (`/device-types`), this page lets you define the categories used to classify devices.
 
 Each device type has:
 

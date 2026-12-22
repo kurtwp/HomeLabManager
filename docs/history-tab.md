@@ -4,7 +4,7 @@ The **History** tab provides a complete audit trail of every change made to your
 
 ## Accessing the History Tab
 
-Click **History** in the top navigation bar, or navigate to `/history`.
+Open **Data → History** in the side menu, or navigate to `/history`.
 
 ## Changelog View
 

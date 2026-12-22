@@ -1,24 +1,24 @@
-# Tools Menu (Wrench Icon)
+# Tools and Utilities
 
-The **wrench icon** (🔧) in the top-right corner of the navigation bar opens a dropdown menu with utility tools for your home lab. These are supplementary features that don't fit neatly into the main navigation tabs.
+These supplementary pages used to sit behind a wrench icon. They are now in the side menu.
 
-## Menu Items
+## Where to Find Them
 
-| Item | Route | Purpose |
-|------|-------|---------|
-| Tags | `/tags` | Create and manage color-coded labels |
-| Calculator | `/calculator` | IP subnet calculator |
-| Reports | `/reports` | Charts and analytics |
-| Locations | `/locations` | Physical device location tracking |
-| Custom Fields | `/custom-fields` | Extend entity data with custom attributes |
-| MAC Watchlist | `/mac-watchlist` | Track known MACs, flag unknown devices |
-| Inventory Export | `/inventory-export` | Generate Ansible/Terraform inventory files |
-| Archived Notes | `/archived-notes` | Browse notes from deleted IPs/devices |
-| Notifications | `/notifications` | Alert settings, per-event preferences, test, and history |
-| Webhook Triggers | `/webhook-triggers` | Event-driven webhooks to external services |
-| Users | `/users` | Manage user accounts and roles (admin only) |
-| Settings | `/settings` | Edit .env configuration from the UI |
-| Backup & Restore | `/backup` | Database backup and restore |
+| Item | Side menu group | Route | Purpose |
+|------|-----------------|-------|---------|
+| Calculator | IPAM | `/calculator` | IP subnet calculator |
+| Tags | Devices | `/tags` | Create and manage color-coded labels |
+| Locations | Devices | `/locations` | Physical device location tracking |
+| Custom Fields | Devices | `/custom-fields` | Extend entity data with custom attributes |
+| MAC Watchlist | Devices | `/mac-watchlist` | Track known MACs, flag unknown devices |
+| Archived Notes | Notes & Docs | `/archived-notes` | Browse notes from deleted IPs/devices |
+| Reports | Data | `/reports` | Charts and analytics |
+| Inventory Export | Data | `/inventory-export` | Generate Ansible/Terraform inventory files |
+| Users | Admin | `/users` | Manage user accounts and roles (admin only) |
+| Notifications | Admin | `/notifications` | Alert settings, per-event preferences, test, and history |
+| Webhook Triggers | Admin | `/webhook-triggers` | Event-driven webhooks to external services |
+| Settings | Admin | `/settings` | Edit .env configuration from the UI |
+| Backup & Restore | Admin | `/backup` | Database backup and restore |
 
 ---
 
@@ -28,7 +28,7 @@ A full-featured IP subnet calculator with three tools in tabbed view:
 
 ### Subnet Calculator
 
-Enter a CIDR notation (IPv4 or IPv6) and get:
+Enter a CIDR notation (IPv4 or IPv6) or move the prefix slider. Results update as you go, each with a copy button, and IPv4 addresses also get a binary breakdown:
 
 - Network address and broadcast address
 - Netmask and host mask
@@ -221,4 +221,4 @@ A restart is required for most changes to take effect (the app reads `.env` at s
 - Custom fields are powerful for tracking site-specific metadata without modifying code
 - Configure Notifications to get alerted when hosts go down or firmware updates are available
 - Use Settings to configure .env without needing SSH or terminal access
-- All tools in this menu are read-only or configuration-only — they don't modify your core network/IP/device data
+- All of these pages are read-only or configuration-only — they don't modify your core network/IP/device data

@@ -30,11 +30,11 @@ After setup, visiting any page while not authenticated redirects to `/login`:
 
 ## Logging Out
 
-Click the **logout icon** (→) in the top-right corner of the navigation bar. You'll be redirected to the login page.
+Click the **logout icon** (→) in the top-right corner of the header. You'll be redirected to the login page.
 
 ## Changing Your Password
 
-1. Go to Tools → Settings (`/settings`)
+1. Go to Admin → Settings (`/settings`)
 2. Scroll to the **Change Password** section at the bottom
 3. Enter your current password, new password, and confirm
 4. Click "Change Password"
@@ -48,7 +48,7 @@ Two roles are supported:
 | admin | Full access — all pages, settings, data modification, user management |
 | viewer | Read-only access — can view data but cannot modify, delete, or access admin pages |
 
-Admins can manage users via **Tools → Users** (`/users`). Viewer users are blocked from write operations and admin-only pages.
+Admins can manage users via **Admin → Users** (`/users`). Viewer users are blocked from write operations and admin-only pages.
 
 ## Security Details
 
@@ -61,7 +61,7 @@ Admins can manage users via **Tools → Users** (`/users`). Viewer users are blo
 
 ## User Management
 
-Navigate to **Tools → Users** (`/users`) to manage user accounts (admin only).
+Navigate to **Admin → Users** (`/users`) to manage user accounts (admin only).
 
 ### Features
 

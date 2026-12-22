@@ -43,7 +43,8 @@ One self-hosted app combining IP management, equipment inventory, UniFi sync, mo
 ## Brand Commitments
 
 - Name: "Home Lab Manager", as the app shows it.
-- Dark mode by default, with a light mode toggle.
+- Three themes: Light, Slate (the default) and Dark, switched from the header.
+- Inter for text and JetBrains Mono for addresses and other technical values, both served by the app.
 - Licence: PolyForm Noncommercial 1.0.0. Free to download, use, modify and share for noncommercial purposes. Commercial use needs a separate licence.
 
 ## Evidence on Hand
