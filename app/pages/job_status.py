@@ -30,14 +30,14 @@ def job_status(keys: list[str], on_done=None):
             if not job:
                 continue
             with ui.card().classes("w-full gap-1"):
-                with ui.row().classes("w-full items-center gap-3 no-wrap").props("role=status"):
+                with ui.row().classes("w-full items-center gap-3").props("role=status"):
                     if job.state == "running":
                         ui.spinner(size="md")
                         ui.label(f"{job.label}. You can leave this page; the result will be here.")
                         continue
                     ok = job.state == "done"
                     ui.icon("check_circle" if ok else "error").classes(f"text-xl {'text-green' if ok else 'text-red'}")
-                    ui.label(job.message).classes("flex-1")
+                    ui.label(job.message).classes("flex-1 min-w-[14rem]")
                     if job.changes:
                         ui.button("Hide changes" if key in opened else "Show changes",
                                   on_click=lambda k=key: toggle(k)).props("flat dense no-caps")

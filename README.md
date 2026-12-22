@@ -19,7 +19,7 @@ A self-hosted IP address management (IPAM) and equipment tracking application fo
 - **Global search** across all entities
 - **Changelog** — full audit history of all changes
 - **CSV import/export** for bulk operations and backup
-- **Dashboard** with utilization stats, recent activity, and quick-add forms
+- **Dashboard** that lists what needs you (monitors down, unknown devices, record differences, conflicts, expiring certificates, domains and warranties), with network usage, the last day's changes and quick-add forms
 - **Scheduled scans** — automatic network discovery, firmware checks, SSL/domain monitoring
 - **REST API** — FastAPI-powered JSON API for Home Assistant, Grafana, Ansible, and custom integrations
 - **Database migrations** — Alembic-managed schema versioning

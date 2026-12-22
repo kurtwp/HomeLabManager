@@ -21,6 +21,18 @@ from app.pages.network_detail import render_detail_panel
 from app.services.permissions import admin_only
 
 
+def scan_work(network_id: int, name: str):
+    """The background job that scans one network and reports what changed."""
+    def work():
+        with session_scope() as s:
+            result = scan_network(s, network_id)
+            message = (f"Scan of {name} complete: {result.hosts_found} hosts found, "
+                       f"{result.hosts_added} added, {result.hosts_removed} marked inactive")
+            return message, [], scan_changes(result)
+
+    return work
+
+
 def render_networks(selected_id: int | None = None):
     """Render the networks workspace: the list beside the selected network."""
     page_layout()
@@ -106,14 +118,7 @@ def render_networks(selected_id: int | None = None):
         def run_scan(network_id: int):
             name = session.get(Network, network_id).name
 
-            def work():
-                with session_scope() as s:
-                    result = scan_network(s, network_id)
-                    message = (f"Scan of {name} complete: {result.hosts_found} hosts found, "
-                               f"{result.hosts_added} added, {result.hosts_removed} marked inactive")
-                    return message, [], scan_changes(result)
-
-            start_job(status, f"scan:{network_id}", f"Scanning {name}", work)
+            start_job(status, f"scan:{network_id}", f"Scanning {name}", scan_work(network_id, name))
 
         def confirm_delete(net):
             with ui.dialog() as confirm, ui.card():

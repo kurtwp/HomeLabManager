@@ -21,12 +21,7 @@ Note: A single MAC with multiple IPs on *different* networks is normal (e.g. a r
 ## Where Conflicts Appear
 
 ### Dashboard
-When conflicts are detected, a red-bordered warning card appears on the main dashboard showing:
-- Total number of conflicts
-- The first few IP conflicts (address + entry count)
-- The first few MAC conflicts (MAC + IP count)
-
-This gives you immediate visibility without having to check a separate page.
+Each conflict is a row in the "Needs attention" list on the home page, with a button that opens the address. After three, the rest are summed up in one row.
 
 ## Conflict Details Shown
 
