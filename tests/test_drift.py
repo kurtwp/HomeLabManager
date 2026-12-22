@@ -226,3 +226,47 @@ def test_scan_copes_with_a_known_address_that_does_not_answer(db_session, lan, m
     monkeypatch.setattr(scanner, "discover_hosts", lambda cidr: {})
     result = scanner.scan_network(db_session, lan.id)
     assert (result.hosts_removed, silent.status) == (1, IPStatus.INACTIVE)
+
+
+def test_scan_of_existing_records_like_a_long_unscanned_network(db_session, lan, monkeypatch):
+    old = datetime(2020, 7, 25, 9, 0)
+    silent_lease = record(db_session, lan, 150, assignment_type=AssignmentType.DHCP, last_seen=old,
+                          source="unifi_client")
+    never_seen = record(db_session, lan, 151, assignment_type=AssignmentType.DHCP, last_seen=None)
+    silent_static = record(db_session, lan, 10, last_seen=old)
+    back = record(db_session, lan, 152, status=IPStatus.INACTIVE, last_seen=old)
+    monkeypatch.setattr(scanner, "discover_hosts", lambda cidr: {"10.0.0.152": None})
+    monkeypatch.setattr(scanner, "resolve_hostname", lambda address: None)
+    result = scanner.scan_network(db_session, lan.id)
+    db_session.expire_all()
+    assert (result.hosts_found, result.hosts_removed) == (1, 2)
+    assert [r.status for r in (silent_lease, never_seen, silent_static, back)] == [
+        IPStatus.INACTIVE, IPStatus.INACTIVE, IPStatus.ACTIVE, IPStatus.ACTIVE]
+
+
+@pytest.fixture
+def alerts(monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.services.webhook_trigger_service.fire_event",
+                        lambda event, payload: sent.append(event))
+    monkeypatch.setattr(scanner, "discover_hosts", lambda cidr: {"10.0.0.30": None})
+    monkeypatch.setattr(scanner, "resolve_hostname", lambda address: None)
+    return sent
+
+
+def test_no_alerts_for_a_scan_that_was_not_saved(db_session, lan, alerts, monkeypatch):
+    record(db_session, lan, 150, assignment_type=AssignmentType.DHCP, last_seen=datetime(2020, 1, 1))
+
+    def fail():
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(db_session, "commit", fail)
+    with pytest.raises(RuntimeError):
+        scanner.scan_network(db_session, lan.id)
+    assert alerts == []
+
+
+def test_alerts_follow_a_saved_scan(db_session, lan, alerts):
+    record(db_session, lan, 150, assignment_type=AssignmentType.DHCP, last_seen=datetime(2020, 1, 1))
+    scanner.scan_network(db_session, lan.id)
+    assert alerts == ["ip_active", "ip_inactive", "scan_complete"]

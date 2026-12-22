@@ -131,6 +131,7 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
 
     hosts_added = 0
     hosts_removed = 0
+    events = []  # sent once the scan is saved, so a failed scan alerts nobody
 
     # Add newly discovered hosts
     for host_addr in discovered_hosts:
@@ -160,17 +161,12 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
             )
             hosts_added += 1
 
-            # Fire webhook trigger for new active IP
-            try:
-                from app.services.webhook_trigger_service import fire_event
-                fire_event("ip_active", {
-                    "address": host_addr,
-                    "hostname": hostname or "",
-                    "network": network.name,
-                    "source": "nmap_scan",
-                })
-            except Exception as e:
-                logger.debug("Webhook fire_event ip_active failed: %s", e)
+            events.append(("ip_active", {
+                "address": host_addr,
+                "hostname": hostname or "",
+                "network": network.name,
+                "source": "nmap_scan",
+            }))
         else:
             ip_entry = next(ip for ip in existing_ips if ip.address == host_addr)
             ip_entry.last_seen = datetime.now(timezone.utc)
@@ -203,16 +199,11 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
                 ip_entry.status = IPStatus.INACTIVE
                 hosts_removed += 1
 
-                # Fire webhook trigger for IP going inactive
-                try:
-                    from app.services.webhook_trigger_service import fire_event
-                    fire_event("ip_inactive", {
-                        "address": ip_entry.address,
-                        "hostname": ip_entry.hostname or "",
-                        "network": network.name,
-                    })
-                except Exception as e:
-                    logger.debug("Webhook fire_event ip_inactive failed: %s", e)
+                events.append(("ip_inactive", {
+                    "address": ip_entry.address,
+                    "hostname": ip_entry.hostname or "",
+                    "network": network.name,
+                }))
     end_time = time.time()
     scan_log.hosts_found = len(discovered_hosts)
     scan_log.hosts_added = hosts_added
@@ -221,6 +212,13 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
     scan_log.completed_at = datetime.now(timezone.utc)
 
     session.commit()
+
+    for event, payload in events:
+        try:
+            from app.services.webhook_trigger_service import fire_event
+            fire_event(event, payload)
+        except Exception as e:
+            logger.debug("Webhook fire_event %s failed: %s", event, e)
 
     # Fire webhook triggers for scan_complete
     try:
