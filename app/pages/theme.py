@@ -125,6 +125,9 @@ button.ip-cell:hover {{ outline:2px solid rgb(var(--brand)); }}
 .bit {{ height:2.25rem; display:flex; align-items:center; justify-content:center; border-radius:4px;
   border:1px dashed rgb(var(--line)); font:500 .8rem 'JetBrains Mono',ui-monospace,monospace; }}
 .bit-net {{ border:1px solid rgb(var(--brand)); background:rgb(var(--brand) / .25); }}
+.nicegui-markdown h1 {{ font-size:1.5rem; line-height:2rem; font-weight:700; margin:.5rem 0; }}
+.nicegui-markdown h2 {{ font-size:1.25rem; line-height:1.75rem; font-weight:600; margin:1rem 0 .5rem; }}
+.nicegui-markdown h3 {{ font-size:1.05rem; line-height:1.5rem; font-weight:600; margin:.75rem 0 .5rem; }}
 @media (prefers-reduced-motion: reduce) {{ * {{ transition:none !important; animation:none !important; }} }}
 """
 
