@@ -45,7 +45,7 @@ from app.pages.notifications_page import render_notifications
 from app.pages.firmware_page import render_firmware
 from app.pages.settings_page import render_settings
 from app.pages.backup_page import render_backup
-from app.services.scheduler import start_scheduler, stop_scheduler
+from app.services.scheduler import load_scan_schedules, start_scheduler, stop_scheduler
 from app.services.permissions import AuthMiddleware
 
 # Mount REST API alongside NiceGUI
@@ -63,6 +63,7 @@ with get_session() as session:
 
 # Start background scheduler for automatic scans
 start_scheduler()
+load_scan_schedules()
 
 # Add uptime monitoring job (runs every 30 seconds)
 from app.services.scheduler import scheduler

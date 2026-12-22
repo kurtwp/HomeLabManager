@@ -54,7 +54,7 @@ def render_scheduler():
                                     "text-xs text-gray-400"
                                 )
                             # Extract network_id from job id
-                            net_id = job["id"].replace("scan_network_", "")
+                            net_id = job["id"].removeprefix("scan_network_")
                             ui.button(
                                 icon="delete",
                                 on_click=lambda nid=net_id: (

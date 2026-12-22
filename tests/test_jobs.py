@@ -104,3 +104,9 @@ def test_inventory_writers_take_turns():
     first.join(timeout=5)
     second.join(timeout=5)
     assert order == ["scan in", "scan out", "sync in", "sync out"]
+
+
+def test_changes_are_kept_with_the_result():
+    change = {"ip_id": 1, "address": "10.0.0.1", "what": "New address"}
+    jobs.start("scan:1", "Scanning", lambda: ("1 added", [], [change]))
+    assert finish("scan:1").changes == [change]
