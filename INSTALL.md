@@ -7,7 +7,7 @@ This guide covers installing the Home Lab Manager on an Ubuntu server (tested on
 ## Requirements
 
 - Ubuntu 22.04, 24.04, or 26.04 (any Linux with systemd works)
-- Python 3.12 (3.14 is NOT supported due to pydantic-core compatibility)
+- Python 3.14 (3.11 or newer should also work, but only 3.14 has been tested)
 - nmap (for network scanning)
 - snmp tools (for SNMP discovery)
 - Git
@@ -21,28 +21,22 @@ sudo apt update
 sudo apt install git nmap snmp snmp-mibs-downloader
 ```
 
-### Python 3.12
+### Python
 
-Ubuntu 26.04 ships with Python 3.14 which is too new for some dependencies. Install 3.12 via deadsnakes PPA:
-
-```bash
-sudo add-apt-repository ppa:deadsnakes/ppa
-sudo apt update
-sudo apt install python3.12 python3.12-venv python3.12-dev
-```
-
-For Ubuntu 24.04 or earlier, Python 3.12 is likely already available:
+Ubuntu 26.04 ships with Python 3.14:
 
 ```bash
-sudo apt install python3.12 python3.12-venv
+sudo apt install python3 python3-venv python3-dev
 ```
 
 Verify:
 
 ```bash
-python3.12 --version
-# Python 3.12.x
+python3 --version
+# Python 3.14.x
 ```
+
+On older Ubuntu releases the system Python may be 3.11 or newer (24.04 has 3.12), which should also work. Releases with an older Python need a newer one installed first.
 
 ---
 
@@ -60,7 +54,7 @@ cd /opt/HomeLabManager
 ## Step 3: Create Virtual Environment and Install Dependencies
 
 ```bash
-python3.12 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
@@ -246,7 +240,7 @@ cd /opt
 sudo git clone https://github.com/kurtwp/HomeLabManager.git
 sudo chown -R $USER:$USER /opt/HomeLabManager
 cd /opt/HomeLabManager
-python3.12 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp /path/to/backup/.env .env
@@ -297,25 +291,18 @@ sudo systemctl restart homeipmanager
 # Edit service: User=youruser, Group=youruser
 ```
 
-### Python 3.14 compatibility error
+### Packages missing or failing after a Python upgrade
 
-If you see errors about `PyO3` or `pydantic-core` failing to build:
-
-```
-error: the configured Python interpreter version (3.14) is newer than PyO3's maximum supported version
-```
-
-You must use Python 3.12 or 3.13. Install via deadsnakes PPA:
+A virtual environment belongs to the Python version that created it. If you see `No module named 'nicegui'` after upgrading Python or pulling a new `requirements.txt`, rebuild it:
 
 ```bash
-sudo add-apt-repository ppa:deadsnakes/ppa
-sudo apt update
-sudo apt install python3.12 python3.12-venv
 cd /opt/HomeLabManager
 rm -rf .venv
-python3.12 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
+pip install --upgrade pip
 pip install -r requirements.txt
+sudo systemctl restart homeipmanager
 ```
 
 ### Database locked

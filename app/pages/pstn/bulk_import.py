@@ -98,7 +98,7 @@ def render_bulk_import():
             import_result = ui.column().classes("w-full mt-4")
 
             async def handle_upload(e: events.UploadEventArguments):
-                content = e.content.read().decode("utf-8")
+                content = await e.file.text("utf-8")
                 _process_csv(
                     session, content,
                     range_id=import_range.value if import_range.value != 0 else None,

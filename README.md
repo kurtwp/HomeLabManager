@@ -35,7 +35,7 @@ git clone https://github.com/kurtwp/HomeLabManager.git
 cd HomeLabManager
 
 # Create virtual environment
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 
 # Install dependencies
@@ -53,7 +53,7 @@ Open http://localhost:8080 in your browser.
 
 ## Requirements
 
-- Python 3.11+
+- Python 3.14 (3.11 or newer should also work, but only 3.14 has been tested)
 - nmap (optional, for network scanning — falls back to ICMP ping)
 
 ## Configuration
@@ -100,7 +100,7 @@ HomeLabManager/
 
 ## Tech Stack
 
-- **Backend**: Python 3.12
+- **Backend**: Python 3.14
 - **UI Framework**: [NiceGUI](https://nicegui.io/)
 - **API Framework**: [FastAPI](https://fastapi.tiangolo.com/) (auto-generated OpenAPI docs)
 - **Database**: SQLite via SQLAlchemy
