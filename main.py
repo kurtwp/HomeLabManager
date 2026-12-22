@@ -171,6 +171,12 @@ def firewall_page():
     render_firewall()
 
 
+@ui.page("/map")
+def map_page():
+    from app.pages.network_map import render_network_map
+    render_network_map()
+
+
 @ui.page("/records-check")
 def records_check_page():
     from app.pages.records_check import render_records_check

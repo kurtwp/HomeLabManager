@@ -7,6 +7,7 @@ from app.models.tag import Tag, ip_tags, device_tags, network_tags
 from app.models.documentation import Documentation
 from app.models.changelog import Changelog
 from app.models.scan_log import ScanLog
+from app.models.topology import TopologyNode
 from app.models.address_history import AddressSighting, AddressService
 from app.models.scan_schedule import ScanSchedule
 from app.models.observation import Observation, DriftIgnore
@@ -39,6 +40,7 @@ __all__ = [
     "Documentation",
     "Changelog",
     "ScanLog",
+    "TopologyNode",
     "AddressSighting",
     "AddressService",
     "ScanSchedule",

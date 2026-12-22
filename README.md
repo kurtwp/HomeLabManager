@@ -9,6 +9,7 @@ A self-hosted IP address management (IPAM) and equipment tracking application fo
 - **IP address management** — static, DHCP, reserved assignments with status tracking
 - **Address history and services** — who has had each address over 30 days, and what answers on it
 - **Get an address** — offers a free address after checking records, past use, ping, common ports and ARP
+- **Network map** — drawn from UniFi port data, showing what a failed switch would take with it
 - **Records vs. network** — see where your records and the live network disagree, and fix each with one click
 - **Network scanning** — discover hosts via nmap or ICMP, auto-add/remove IPs, resolve hostnames
 - **UniFi integration** — local API sync for networks, devices, clients; firmware tracking; Site Manager cloud API
