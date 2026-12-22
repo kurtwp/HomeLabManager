@@ -2,8 +2,11 @@
 
 import ipaddress
 import logging
+import re
 import socket
+import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 
 logger = logging.getLogger(__name__)
@@ -15,6 +18,7 @@ from app.models.network import Network
 from app.models.scan_log import ScanLog
 from app.models.changelog import EntityType, ActionType
 from app.services.changelog_service import log_change
+from app.services.drift_service import follows_network, record_observations
 
 
 def resolve_hostname(ip: str) -> str | None:
@@ -24,6 +28,64 @@ def resolve_hostname(ip: str) -> str | None:
         return hostname
     except (socket.herror, socket.gaierror, OSError):
         return None
+
+
+def parse_neighbors(output: str) -> dict[str, str]:
+    """IPv4 address to MAC address, from the output of ``ip neigh show``."""
+    found = {}
+    for line in output.splitlines():
+        match = re.match(r"(\d+\.\d+\.\d+\.\d+) .*?lladdr ([0-9a-fA-F:]{17})", line)
+        if match:
+            found[match.group(1)] = match.group(2).upper()
+    return found
+
+
+def _neighbor_macs() -> dict[str, str]:
+    """MAC addresses the server has just talked to. Only covers its own subnets."""
+    try:
+        result = subprocess.run(["ip", "-4", "neigh", "show"], capture_output=True, text=True, timeout=10)
+    except (subprocess.TimeoutExpired, OSError):
+        return {}
+    return parse_neighbors(result.stdout)
+
+
+def discover_hosts(cidr: str) -> dict[str, str | None]:
+    """Addresses that answer on a network, each with its MAC address if known."""
+    hosts: dict[str, str | None] = {}
+
+    # nmap -sn uses ARP on local subnets. As root it also prints MAC addresses.
+    try:
+        result = subprocess.run(["nmap", "-sn", cidr], capture_output=True, text=True, timeout=120)
+        if result.returncode == 0:
+            address = None
+            for line in result.stdout.split("\n"):
+                # "Nmap scan report for 192.168.2.5" or "... for name (192.168.2.5)"
+                report = re.search(r"Nmap scan report for (?:.*?\()?(\d+\.\d+\.\d+\.\d+)\)?", line)
+                if report:
+                    address = report.group(1)
+                    hosts[address] = None
+                mac = re.match(r"MAC Address: ([0-9A-Fa-f:]{17})", line)
+                if mac and address:
+                    hosts[address] = mac.group(1).upper()
+    except (subprocess.TimeoutExpired, OSError):
+        # Fallback to parallel ping if nmap is not available
+        net = ipaddress.ip_network(cidr, strict=False)
+        all_host_ips = [str(ip) for ip in list(net.hosts())[:254]]
+
+        def ping_host(host_str: str) -> str | None:
+            try:
+                res = subprocess.run(["ping", "-c", "1", "-W", "1", host_str], capture_output=True, timeout=3)
+                if res.returncode == 0:
+                    return host_str
+            except (subprocess.TimeoutExpired, OSError):
+                pass
+            return None
+
+        with ThreadPoolExecutor(max_workers=50) as executor:
+            hosts = {host: None for host in executor.map(ping_host, all_host_ips) if host}
+
+    neighbors = _neighbor_macs()
+    return {address: mac or neighbors.get(address) for address, mac in hosts.items()}
 
 
 def scan_network(session: Session, network_id: int) -> ScanLog:
@@ -49,47 +111,15 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
     start_time = time.time()
     discovered_hosts: set[str] = set()
 
-    import subprocess
-
-    # Use nmap -sn on the full CIDR — works on local subnets using ARP discovery
-    try:
-        result = subprocess.run(
-            ["nmap", "-sn", network.cidr],
-            capture_output=True, text=True, timeout=120,
-        )
-        if result.returncode == 0:
-            # Parse nmap output for "Nmap scan report for <ip>"
-            import re
-            for line in result.stdout.split("\n"):
-                # Matches "Nmap scan report for 192.168.2.5" or "Nmap scan report for hostname (192.168.2.5)"
-                match = re.search(r"Nmap scan report for (?:.*?\()?(\d+\.\d+\.\d+\.\d+)\)?", line)
-                if match:
-                    discovered_hosts.add(match.group(1))
-    except (subprocess.TimeoutExpired, OSError, FileNotFoundError):
-        # Fallback to parallel ping if nmap is not available
-        from concurrent.futures import ThreadPoolExecutor, as_completed
-
-        net = ipaddress.ip_network(network.cidr, strict=False)
-        all_host_ips = [str(ip) for ip in list(net.hosts())[:254]]
-
-        def ping_host(host_str: str) -> str | None:
-            try:
-                res = subprocess.run(
-                    ["ping", "-c", "1", "-W", "1", host_str],
-                    capture_output=True, timeout=3,
-                )
-                if res.returncode == 0:
-                    return host_str
-            except (subprocess.TimeoutExpired, OSError):
-                pass
-            return None
-
-        with ThreadPoolExecutor(max_workers=50) as executor:
-            futures = {executor.submit(ping_host, ip): ip for ip in all_host_ips}
-            for future in as_completed(futures):
-                r = future.result()
-                if r:
-                    discovered_hosts.add(r)
+    discovered = discover_hosts(network.cidr)
+    discovered_hosts = set(discovered)
+    with ThreadPoolExecutor(max_workers=20) as executor:
+        names = dict(zip(discovered, executor.map(resolve_hostname, discovered)))
+    record_observations(
+        session,
+        [{"address": a, "mac": discovered[a], "hostname": names[a]} for a in discovered],
+        "scan",
+    )
 
     # Get existing IPs for this network
     existing_ips = (
@@ -103,11 +133,12 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
     # Add newly discovered hosts
     for host_addr in discovered_hosts:
         if host_addr not in existing_addresses:
-            hostname = resolve_hostname(host_addr)
+            hostname = names[host_addr]
             new_ip = IPAddress(
                 address=host_addr,
                 network_id=network_id,
                 hostname=hostname,
+                mac_address=discovered[host_addr],
                 assignment_type=AssignmentType.DHCP,
                 status=IPStatus.ACTIVE,
                 last_seen=datetime.now(timezone.utc),
@@ -144,7 +175,11 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
             ip_entry.status = IPStatus.ACTIVE
             # Update hostname if it wasn't set
             if not ip_entry.hostname:
-                ip_entry.hostname = resolve_hostname(host_addr)
+                ip_entry.hostname = names[host_addr]
+            # A lease can pass to another device; a MAC on a record you fixed stays
+            mac = discovered[host_addr]
+            if mac and (not ip_entry.mac_address or follows_network(ip_entry)):
+                ip_entry.mac_address = mac
 
     # Mark IPs not found as inactive — but only if they haven't been seen recently
     # by another source (like UniFi sync). Protect IPs seen within the last hour.

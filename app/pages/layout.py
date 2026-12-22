@@ -21,6 +21,7 @@ NAVIGATION = [
     ("IPAM", "account_tree", [
         ("/networks", "lan", "Networks"),
         ("/ips", "tag", "IP Addresses"),
+        ("/records-check", "rule", "Records vs. Network"),
         ("/dhcp-leases", "schedule", "DHCP Leases"),
         ("/calculator", "calculate", "Calculator"),
     ]),

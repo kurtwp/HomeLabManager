@@ -17,6 +17,7 @@ from app.models.ip_address import IPAddress, AssignmentType, IPStatus
 from app.models.device import Device, DeviceType
 from app.models.changelog import EntityType, ActionType
 from app.services.changelog_service import log_change
+from app.services.drift_service import AUTOMATIC_SOURCES, follows_network, record_observations
 
 
 # --- HTTP Client Helpers ---
@@ -295,6 +296,8 @@ def sync_devices(session: Session) -> dict:
 
     type_map = {dt.name.lower(): dt.id for dt in session.query(DeviceType).all()}
 
+    seen = []
+
     for udev in unifi_devices:
         try:
             name = udev.get("name") or udev.get("hostname") or udev.get("mac", "Unknown")
@@ -414,6 +417,7 @@ def sync_devices(session: Session) -> dict:
                                 pass
 
                 if target_net:
+                    seen.append({"address": dev_ip, "mac": mac, "hostname": name})
                     existing_ip = session.query(IPAddress).filter(IPAddress.address == dev_ip).first()
                     if existing_ip:
                         # Link device if not linked
@@ -441,6 +445,7 @@ def sync_devices(session: Session) -> dict:
         except Exception as e:
             errors.append(f"Device '{udev.get('name', '?')}': {e}")
 
+    record_observations(session, seen, "unifi")
     session.commit()
     return {"created": created, "updated": updated, "errors": errors}
 
@@ -496,6 +501,7 @@ def sync_clients(session: Session) -> dict:
         return False
 
     skipped_ips = []
+    seen = []
 
     for client in unifi_clients:
         try:
@@ -532,6 +538,8 @@ def sync_clients(session: Session) -> dict:
                 errors.append(f"Invalid IP: {ip_addr}")
                 continue
 
+            seen.append({"address": ip_addr, "mac": mac, "hostname": hostname})
+
             if not target_network:
                 skipped += 1
                 skipped_ips.append(ip_addr)
@@ -542,13 +550,16 @@ def sync_clients(session: Session) -> dict:
 
             if existing:
                 changed = False
-                if hostname and existing.hostname != hostname:
+                # What you wrote stays; differences show on Records vs. network
+                follows = follows_network(existing)
+                automatic = existing.source in AUTOMATIC_SOURCES
+                if hostname and existing.hostname != hostname and (automatic or not existing.hostname):
                     existing.hostname = hostname
                     changed = True
-                if mac and existing.mac_address != mac:
+                if mac and existing.mac_address != mac and (follows or not existing.mac_address):
                     existing.mac_address = mac
                     changed = True
-                if existing.assignment_type != assignment:
+                if automatic and existing.assignment_type != assignment:
                     existing.assignment_type = assignment
                     changed = True
                 existing.last_seen = datetime.now(timezone.utc)
@@ -581,6 +592,7 @@ def sync_clients(session: Session) -> dict:
         except Exception as e:
             errors.append(f"Client '{client.get('name', client.get('mac', '?'))}': {e}")
 
+    record_observations(session, seen, "unifi")
     session.commit()
 
     # Mark UniFi client IPs as inactive if they weren't in this sync
