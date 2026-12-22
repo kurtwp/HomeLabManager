@@ -8,6 +8,7 @@ from app.utils.formatters import format_timestamp, format_mac
 from app.pages.layout import page_layout
 from app.pages.tag_assignment import render_tag_assignment
 from app.pages.custom_fields import render_custom_fields_for_entity
+from app.services.permissions import admin_only
 
 
 def render_device_detail(device_id: int):
@@ -45,6 +46,7 @@ def render_device_detail(device_id: int):
         from app.services.wol_service import validate_mac_for_wol, send_wol
         if validate_mac_for_wol(device.mac_address):
             with ui.row().classes("mb-4"):
+                @admin_only
                 def do_wol():
                     success = send_wol(device.mac_address)
                     if success:

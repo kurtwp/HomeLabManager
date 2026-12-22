@@ -91,7 +91,7 @@ def render_import_export():
                         ui.notify("Select a target network first", type="warning")
                         return
 
-                    content = e.content.read().decode("utf-8")
+                    content = await e.file.text("utf-8")
                     result = import_ips_csv(session, content, import_net_select.value)
 
                     msg = (

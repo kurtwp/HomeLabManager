@@ -12,6 +12,7 @@ from app.services.webhook_trigger_service import (
     EVENT_TYPES,
 )
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_webhook_triggers():
@@ -91,6 +92,7 @@ def render_webhook_triggers():
                         url_display = trigger.webhook_url[:60] + "..." if len(trigger.webhook_url) > 60 else trigger.webhook_url
                         ui.label(f"→ {url_display}").classes("text-xs text-gray-400 font-mono mt-1")
 
+        @admin_only
         def do_test(trigger_id):
             result = test_trigger(session, trigger_id)
             if result["success"]:

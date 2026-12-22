@@ -12,6 +12,7 @@ from app.services.domain_service import (
     whois_lookup,
 )
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_domain_tracker():
@@ -39,6 +40,7 @@ def render_domain_tracker():
 
         domains_container = ui.column().classes("w-full mt-4 gap-3")
 
+        @admin_only
         def do_check_all():
             ui.notify("Checking all domains...", type="info")
             result = refresh_all_domains()
@@ -139,6 +141,7 @@ def render_domain_tracker():
                         if entry.last_error:
                             ui.label(f"Error: {entry.last_error}").classes("text-xs text-red mt-1")
 
+        @admin_only
         def do_refresh_one(domain_id):
             result = refresh_domain(session, domain_id)
             if result["success"]:
@@ -176,6 +179,7 @@ def render_domain_tracker():
         # Quick test
         test_result = ui.label("").classes("text-sm mt-2")
 
+        @admin_only
         def test_domain():
             if not add_domain_input.value:
                 ui.notify("Enter a domain", type="warning")

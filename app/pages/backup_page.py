@@ -10,6 +10,7 @@ from app.services.backup_service import (
     get_db_size,
 )
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_backup():
@@ -30,6 +31,7 @@ def render_backup():
                 "text-sm text-gray-500"
             )
 
+            @admin_only
             def do_backup():
                 result = create_backup()
                 if result["success"]:
@@ -99,6 +101,7 @@ def render_backup():
                     )).props("color=orange")
             dlg.open()
 
+        @admin_only
         def do_restore(filename: str):
             result = restore_backup(filename)
             if result["success"]:

@@ -38,7 +38,7 @@ One self-hosted app combining IP management, equipment inventory, UniFi sync, mo
 - Telephony (number ranges, phone numbers, customers, stored in a separate database) is part of the product but secondary to the home lab functions.
 - UniFi features are optional and need the user's own UniFi console and API key.
 - Built with Python, NiceGUI, FastAPI and SQLite, and remains a self-hosted web app on that stack.
-- Login is optional and off until the first account is created. Accounts carry an admin or viewer role, but as of 2026-12-22 pages do not restrict what a viewer can do.
+- Login is optional and off until the first account is created. Accounts carry an admin or viewer role. Viewers are read-only: they can browse and export inventory data and change their own password, but cannot change records, run scans or syncs, or open pages that hold credentials. The REST API is separate and uses its own key, which grants full access.
 
 ## Brand Commitments
 

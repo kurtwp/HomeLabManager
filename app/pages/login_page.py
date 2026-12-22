@@ -137,6 +137,10 @@ def render_setup():
                         return
 
                     session = get_session()
+                    if get_user_count(session) > 0:  # a setup tab left open
+                        session.close()
+                        ui.navigate.to("/login")
+                        return
                     create_user(session, setup_username.value, setup_password.value, role="admin")
                     session.close()
 

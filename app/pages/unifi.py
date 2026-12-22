@@ -12,6 +12,7 @@ from app.services.unifi_service import (
 )
 from app.pages.layout import page_layout
 from config import UNIFI_BASE_URL, UNIFI_SITE_ID
+from app.services.permissions import admin_only
 
 
 def render_unifi():
@@ -47,6 +48,7 @@ def render_unifi():
 
                 connection_status = ui.label("").classes("mt-2")
 
+                @admin_only
                 def check_connection():
                     connection_status.text = "Testing connection..."
                     result = test_connection()
@@ -104,6 +106,7 @@ def render_unifi():
                     "Pull VLAN configurations and subnets from UniFi."
                 ).classes("text-sm text-gray-500 mb-2")
 
+                @admin_only
                 def do_sync_networks():
                     ui.notify("Syncing networks...", type="info")
                     try:
@@ -127,6 +130,7 @@ def render_unifi():
                     "Pull APs, switches, and gateways from UniFi."
                 ).classes("text-sm text-gray-500 mb-2")
 
+                @admin_only
                 def do_sync_devices():
                     ui.notify("Syncing devices...", type="info")
                     try:
@@ -150,6 +154,7 @@ def render_unifi():
                     "Pull connected clients and their IPs from UniFi."
                 ).classes("text-sm text-gray-500 mb-2")
 
+                @admin_only
                 def do_sync_clients():
                     ui.notify("Syncing clients...", type="info")
                     try:
@@ -182,6 +187,7 @@ def render_unifi():
         # Sync All button
         ui.separator().classes("my-4")
 
+        @admin_only
         def sync_all():
             ui.notify("Running full sync...", type="info")
             try:
@@ -216,6 +222,7 @@ def render_unifi():
         with ui.expansion("Debug: Raw API Data", icon="bug_report").classes("w-full"):
             debug_output = ui.column().classes("w-full")
 
+            @admin_only
             def show_raw_networks():
                 from app.services.unifi_service import fetch_raw_networks
                 debug_output.clear()
@@ -229,6 +236,7 @@ def render_unifi():
                     except Exception as e:
                         ui.label(f"Error: {e}").classes("text-red")
 
+            @admin_only
             def show_raw_clients():
                 from app.services.unifi_service import fetch_raw_clients
                 debug_output.clear()

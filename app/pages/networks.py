@@ -16,6 +16,7 @@ from app.services.network_service import (
 from app.services.scanner import scan_network
 from app.utils.validators import is_valid_cidr, is_valid_vlan_id
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_networks():
@@ -112,6 +113,7 @@ def render_networks():
                                     on_click=lambda n=net: confirm_delete(n),
                                 ).props("flat round color=red").tooltip("Delete")
 
+        @admin_only
         def run_scan(network_id: int):
             ui.notify("Scanning network...", type="info")
             try:

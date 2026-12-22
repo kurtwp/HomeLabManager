@@ -14,6 +14,7 @@ from app.services.snmp_profiles import (
 from app.services.network_service import get_all_networks
 from app.services.device_service import update_device
 from app.pages.layout import page_layout
+from app.services.permissions import admin_only
 
 
 def render_snmp():
@@ -134,6 +135,7 @@ def render_snmp():
 
                     single_result = ui.column().classes("w-full mt-4")
 
+                    @admin_only
                     def query_single():
                         if not ip_input.value:
                             ui.notify("Enter an IP address", type="warning")
@@ -172,6 +174,7 @@ def render_snmp():
 
                     network_results = ui.column().classes("w-full mt-4")
 
+                    @admin_only
                     def scan_network_for_snmp():
                         if not net_select.value:
                             ui.notify("Select a network", type="warning")
@@ -436,6 +439,7 @@ def render_snmp():
 
                     known_results = ui.column().classes("w-full mt-4")
 
+                    @admin_only
                     def query_known_devices():
                         # Query ALL known IPs, not just device-linked ones
                         all_ips = session.query(IPAddress).all()
