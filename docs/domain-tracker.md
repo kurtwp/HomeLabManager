@@ -4,7 +4,7 @@ The **Domain Tracker** monitors domain registration expiry dates and alerts you 
 
 ## Accessing the Domain Tracker
 
-Open **Monitoring → Domain Tracker** in the side menu, or navigate to `/domain-tracker`.
+Open **Monitoring** in the side menu, then the **Domain Tracker** tab, or navigate to `/domain-tracker`.
 
 ## How It Works
 

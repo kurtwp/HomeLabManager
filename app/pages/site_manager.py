@@ -1,6 +1,6 @@
 """UniFi Site Manager page — cloud API for cross-site overview."""
 
-from nicegui import ui
+from nicegui import run, ui
 
 from app.services.site_manager_service import (
     is_configured,
@@ -41,9 +41,9 @@ def render_site_manager():
 
             status_label = ui.label("").classes("mt-2")
 
-            def check_connection():
+            async def check_connection():
                 status_label.text = "Testing..."
-                result = test_connection()
+                result = await run.io_bound(test_connection)
                 if result["success"]:
                     status_label.text = f"✅ Connected — {result['hosts']} host(s) found"
                     status_label.classes(remove="text-red", add="text-green")
@@ -68,7 +68,7 @@ def render_site_manager():
             with ui.tab_panel(hosts_tab):
                 hosts_container = ui.column().classes("w-full")
 
-                def load_hosts():
+                async def load_hosts():
                     hosts_container.clear()
                     with hosts_container:
                         with ui.row().classes("items-center gap-3"):
@@ -76,7 +76,7 @@ def render_site_manager():
                             ui.label("Loading hosts...").classes("text-sm text-gray-500")
 
                     try:
-                        hosts = fetch_hosts()
+                        hosts = await run.io_bound(fetch_hosts)
                     except Exception as e:
                         hosts_container.clear()
                         with hosts_container:
@@ -125,7 +125,7 @@ def render_site_manager():
             with ui.tab_panel(sites_tab):
                 sites_container = ui.column().classes("w-full")
 
-                def load_sites():
+                async def load_sites():
                     sites_container.clear()
                     with sites_container:
                         with ui.row().classes("items-center gap-3"):
@@ -133,7 +133,7 @@ def render_site_manager():
                             ui.label("Loading sites...").classes("text-sm text-gray-500")
 
                     try:
-                        sites = fetch_sites()
+                        sites = await run.io_bound(fetch_sites)
                     except Exception as e:
                         sites_container.clear()
                         with sites_container:
@@ -175,7 +175,7 @@ def render_site_manager():
             with ui.tab_panel(devices_tab):
                 devices_container = ui.column().classes("w-full")
 
-                def load_devices():
+                async def load_devices():
                     devices_container.clear()
                     with devices_container:
                         with ui.row().classes("items-center gap-3"):
@@ -183,7 +183,7 @@ def render_site_manager():
                             ui.label("Loading devices...").classes("text-sm text-gray-500")
 
                     try:
-                        current_devices, old_devices = fetch_devices()
+                        current_devices, old_devices = await run.io_bound(fetch_devices)
                     except Exception as e:
                         devices_container.clear()
                         with devices_container:
@@ -249,7 +249,7 @@ def render_site_manager():
             with ui.tab_panel(isp_tab):
                 isp_container = ui.column().classes("w-full")
 
-                def load_isp_metrics():
+                async def load_isp_metrics():
                     isp_container.clear()
                     with isp_container:
                         with ui.row().classes("items-center gap-3"):
@@ -257,7 +257,7 @@ def render_site_manager():
                             ui.label("Loading ISP metrics...").classes("text-sm text-gray-500")
 
                     try:
-                        metrics = fetch_isp_metrics()
+                        metrics = await run.io_bound(fetch_isp_metrics)
                     except Exception as e:
                         isp_container.clear()
                         with isp_container:
@@ -287,7 +287,7 @@ def render_site_manager():
                                 ui.separator().classes("my-3")
                                 ui.label("Your Current Versions:").classes("text-sm font-semibold")
                                 try:
-                                    hosts = fetch_hosts()
+                                    hosts = await run.io_bound(fetch_hosts)
                                     for host in hosts:
                                         state = host.get("reportedState", {})
                                         host_name = state.get("hostname") or host.get("id", "Unknown")
@@ -305,7 +305,7 @@ def render_site_manager():
                                         # Fallback: use device firmware from Site Manager devices list
                                         if os_ver == "Unknown":
                                             try:
-                                                current_devs, _ = fetch_devices()
+                                                current_devs, _ = await run.io_bound(fetch_devices)
                                                 for dev in current_devs:
                                                     if dev.get("_hostName") == host_name and dev.get("isConsole"):
                                                         os_ver = dev.get("version") or "Unknown"
@@ -328,7 +328,7 @@ def render_site_manager():
 
                         # Build host ID to name map
                         try:
-                            all_hosts = fetch_hosts()
+                            all_hosts = await run.io_bound(fetch_hosts)
                             host_name_map = {}
                             for h in all_hosts:
                                 state = h.get("reportedState", {})

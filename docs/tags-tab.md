@@ -4,7 +4,7 @@ The **Tags** tab lets you create and manage color-coded labels that can be appli
 
 ## Accessing the Tags Tab
 
-Open **Devices → Tags** in the side menu, or navigate to `/tags`.
+Open **Devices** in the side menu, then the **Tags** tab, or navigate to `/tags`.
 
 ## Tag List
 

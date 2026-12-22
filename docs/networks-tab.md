@@ -4,7 +4,7 @@ The **Networks** tab is the central place to manage all your network subnets and
 
 ## Accessing the Networks Tab
 
-Open **IPAM → Networks** in the side menu, or navigate to `/networks`.
+Open **IPAM** in the side menu, then the **Networks** tab, or navigate to `/networks`.
 
 ## Features
 
@@ -61,7 +61,7 @@ The buttons at the top of the selected network are:
 
 ### Bulk Delete
 
-The **Delete All** button removes every network and all associated IPs. A confirmation dialog warns that this cannot be undone.
+**Delete all networks…**, behind the **⋮** button beside **Add Network**, removes every network and all associated IPs. A confirmation dialog warns that this cannot be undone.
 
 ## Selected Network
 

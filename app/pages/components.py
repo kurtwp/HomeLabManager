@@ -43,3 +43,12 @@ def view_toggle(key: str, options: list[tuple[str, str]], on_change) -> str:
 
     buttons()
     return current
+
+
+def delete_all_menu(label: str, on_delete):
+    """A "More actions" button holding Delete All, so it takes two deliberate clicks."""
+    with ui.button(icon="more_vert", color=None).props('flat round dense aria-label="More actions"'):
+        with ui.menu():
+            with ui.menu_item(on_click=on_delete).classes("text-red items-center gap-2"):
+                ui.icon("delete_sweep")
+                ui.label(label)

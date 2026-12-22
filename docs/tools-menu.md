@@ -1,10 +1,10 @@
 # Tools and Utilities
 
-These supplementary pages used to sit behind a wrench icon. They are now in the side menu.
+These supplementary pages used to sit behind a wrench icon. Each is now a tab in one of the side menu's sections.
 
 ## Where to Find Them
 
-| Item | Side menu group | Route | Purpose |
+| Item | Section | Route | Purpose |
 |------|-----------------|-------|---------|
 | Calculator | IPAM | `/calculator` | IP subnet calculator |
 | Tags | Devices | `/tags` | Create and manage color-coded labels |

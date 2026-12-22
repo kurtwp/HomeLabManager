@@ -4,7 +4,7 @@ The **IPs** tab provides a centralized view of every IP address tracked in your 
 
 ## Accessing the IPs Tab
 
-Open **IPAM → IP Addresses** in the side menu, or navigate to `/ips`.
+Open **IPAM** in the side menu, then the **IP Addresses** tab, or navigate to `/ips`.
 
 ## IP Address List
 
@@ -57,7 +57,7 @@ Click **Add IP** to open the creation dialog:
 ### Deleting IPs
 
 - **Individual** — red trash icon on any IP card (with confirmation)
-- **Bulk** — "Delete All" button removes every IP address. Earlier history is kept, but the bulk delete is not logged, notes are not archived and linked devices stay.
+- **Bulk** — the **⋮** button beside **Add IP** has **Delete all IP addresses…**, which removes every IP address after a confirmation. Earlier history is kept, but the bulk delete is not logged, notes are not archived and linked devices stay.
 
 When a single IP is deleted:
 - Its linked device is also removed if it was the only IP associated with that device (if the device has other IPs, only the IP is deleted)

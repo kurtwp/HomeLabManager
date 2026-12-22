@@ -15,7 +15,7 @@ from app.services.scanner import scan_changes, scan_network
 from app.pages.job_status import job_status, start_job
 from app.database.db import get_session as session_scope
 from app.utils.validators import is_valid_cidr, is_valid_vlan_id
-from app.pages.components import bar, tag_chip
+from app.pages.components import bar, delete_all_menu, tag_chip
 from app.pages.layout import page_layout
 from app.pages.network_detail import render_detail_panel
 from app.services.permissions import admin_only
@@ -46,9 +46,7 @@ def render_networks(selected_id: int | None = None):
                 ui.button("Add Network", on_click=lambda: add_dialog.open()).props(
                     "color=primary icon=add"
                 )
-                ui.button("Delete All", on_click=lambda: confirm_delete_all_networks()).props(
-                    "color=red icon=delete_sweep outline"
-                )
+                delete_all_menu("Delete all networks…", lambda: confirm_delete_all_networks())
 
         all_tags = session.query(Tag).order_by(Tag.name).all()
         tag_options = {0: "All Tags"}

@@ -86,10 +86,15 @@ body {{ --q-primary:rgb(var(--brand)) !important; --q-dark:rgb(var(--card)) !imp
 .nav-item {{ display:flex; align-items:center; gap:.75rem; width:100%; padding:.4rem .75rem;
   border-radius:999px; text-decoration:none; font-size:.875rem; color:rgb(var(--muted)) !important; }}
 .nav-item:hover {{ background:rgb(var(--raised)); }}
-.nav-item[aria-current=page] {{ background:rgb(var(--brand) / .15); color:rgb(var(--brand)) !important;
+.nav-item.nav-sub {{ padding-left:2.75rem; }}
+.nav-item[aria-current] {{ background:rgb(var(--brand) / .15); color:rgb(var(--brand)) !important;
   font-weight:600; }}
 .nav-group .q-item {{ min-height:40px; border-radius:8px; font-weight:600; font-size:.875rem; }}
 .nav-group .q-item__section--avatar {{ min-width:36px; }}
+.nav-group .nicegui-expansion-content {{ gap:2px; padding:2px 0 6px 8px; }}
+.section-tabs {{ display:flex; flex-wrap:wrap; gap:.25rem; width:100%; max-width:1500px; margin:0 auto;
+  padding:12px 24px 0; }}
+.section-tabs .nav-item {{ width:auto; gap:.4rem; }}
 html[data-theme=light] .theme-light, html[data-theme=slate] .theme-slate,
 html[data-theme=dark] .theme-dark {{ background:rgb(var(--brand)) !important; color:rgb(var(--onbrand)) !important; }}
 
@@ -102,8 +107,8 @@ html[data-theme=dark] .theme-dark {{ background:rgb(var(--brand)) !important; co
 .ip-dhcp {{ background:rgb(var(--pool) / .22); border:2px dotted rgb(var(--pool)); color:rgb(var(--fg)); }}
 .ip-reserved {{ background:rgb(var(--warn) / .2); border:2px dashed rgb(var(--warn)); color:rgb(var(--fg)); }}
 .ip-inactive {{ background:rgb(var(--bad) / .25); border:4px double rgb(var(--bad)); color:rgb(var(--fg)); }}
-.nav-group .nicegui-expansion-content {{ gap:2px; padding:2px 0 6px 8px; }}
 @media (max-width:600px) {{ .page-container {{ padding:16px; }}
+  .section-tabs {{ padding:8px 16px 0; }}
   .page-container [class*="min-w-["] {{ min-width:100% !important; }} }}
 .split {{ display:grid; grid-template-columns:18rem minmax(0,1fr); gap:1rem; width:100%; align-items:start; }}
 @media (max-width:1100px) {{ .split {{ grid-template-columns:minmax(0,1fr); }} }}

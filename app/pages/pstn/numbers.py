@@ -17,6 +17,7 @@ from app.services.pstn_service import (
     search_numbers,
 )
 from app.pages.layout import page_layout
+from app.pages.components import delete_all_menu
 
 
 NUMBER_TYPES = {"did": "DID", "extension": "Extension", "toll_free": "Toll-Free", "fax": "Fax", "other": "Other"}
@@ -37,9 +38,7 @@ def render_numbers():
                 ui.button("Add Number", icon="add", on_click=lambda: add_dialog.open()).props(
                     "color=primary"
                 )
-                ui.button("Delete All", icon="delete_sweep", on_click=lambda: _confirm_delete_all_numbers()).props(
-                    "color=red outline"
-                )
+                delete_all_menu("Delete all phone numbers…", lambda: _confirm_delete_all_numbers())
 
         ui.separator().classes("my-4")
 

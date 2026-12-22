@@ -34,7 +34,7 @@ Networks are organized with:
 - **Parent network** (`parent_id`) can be set through the REST API; the pages do not show nesting
 - **Description and notes** per network
 
-Navigate: **IPAM → Networks** in the side menu.
+Navigate: **IPAM** in the side menu, then the **Networks** tab.
 
 ### Visual Subnet Display
 

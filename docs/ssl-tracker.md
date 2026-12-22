@@ -4,7 +4,7 @@ The **SSL Certificate Tracker** monitors TLS/SSL certificates on your internal s
 
 ## Accessing the SSL Tracker
 
-Open **Monitoring → SSL Certificates** in the side menu, or navigate to `/ssl-tracker`.
+Open **Monitoring** in the side menu, then the **SSL Certificates** tab, or navigate to `/ssl-tracker`.
 
 ## How It Works
 
