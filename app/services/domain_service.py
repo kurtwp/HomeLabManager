@@ -215,6 +215,7 @@ def refresh_all_domains() -> dict:
         expired = 0
         errors = 0
         newly_expiring = []
+        newly_failed = []
 
         for entry in domains:
             old_days = entry.days_remaining
@@ -237,6 +238,8 @@ def refresh_all_domains() -> dict:
                     if old_days is None or old_days > entry.alert_days:
                         newly_expiring.append(entry)
             else:
+                if not entry.last_error:  # it was fine until now
+                    newly_failed.append((entry.domain, result["error"]))
                 entry.last_error = result["error"]
                 errors += 1
 
@@ -260,6 +263,13 @@ def refresh_all_domains() -> dict:
                             ),
                             priority="high" if d.days_remaining <= 7 else "normal",
                         )
+            except Exception:
+                pass
+
+        if newly_failed:
+            try:
+                from app.services.notification_service import notify_domain_check_failed
+                notify_domain_check_failed(newly_failed)
             except Exception:
                 pass
 

@@ -137,29 +137,25 @@ def sync_firmware_info() -> dict:
 
         # Send notifications for newly discovered firmware updates
         if newly_available:
-            try:
-                from app.services.notification_service import (
-                    notify_firmware_update, is_notifications_enabled
-                )
-                if is_notifications_enabled():
-                    for item in newly_available:
-                        notify_firmware_update(
-                            item["name"], item["current"], item["available"]
-                        )
-            except Exception as e:
-                errors.append(f"Notification error: {e}")
-
-            # Fire webhook triggers for firmware updates
-            try:
-                from app.services.webhook_trigger_service import fire_event
-                for item in newly_available:
-                    fire_event("firmware_update", {
+            for item in newly_available:
+                # Webhook triggers first, so the notification webhook is not sent the same event
+                sent_to = frozenset()
+                try:
+                    from app.services.webhook_trigger_service import delivered_urls, fire_event
+                    sent_to = delivered_urls(fire_event("firmware_update", {
                         "device": item["name"],
                         "current_version": item["current"],
                         "available_version": item["available"],
-                    })
-            except Exception as e:
-                logger.debug("Webhook fire_event firmware_update failed: %s", e)
+                    }))
+                except Exception as e:
+                    logger.debug("Webhook fire_event firmware_update failed: %s", e)
+                try:
+                    from app.services.notification_service import notify_firmware_update, is_notifications_enabled
+                    if is_notifications_enabled():
+                        notify_firmware_update(item["name"], item["current"], item["available"],
+                                               skip_webhook_urls=sent_to)
+                except Exception as e:
+                    errors.append(f"Notification error: {e}")
 
         return {
             "checked": checked,
@@ -269,28 +265,25 @@ def sync_controller_updates() -> dict:
 
     # Notifications for newly discovered controller updates
     if newly_available:
-        try:
-            from app.services.notification_service import (
-                notify_firmware_update, is_notifications_enabled
-            )
-            if is_notifications_enabled():
-                for item in newly_available:
-                    notify_firmware_update(
-                        item["name"], item["current"], item["available"]
-                    )
-        except Exception as e:
-            errors.append(f"Notification error: {e}")
-
-        try:
-            from app.services.webhook_trigger_service import fire_event
-            for item in newly_available:
-                fire_event("firmware_update", {
+        for item in newly_available:
+            # Webhook triggers first, so the notification webhook is not sent the same event
+            sent_to = frozenset()
+            try:
+                from app.services.webhook_trigger_service import delivered_urls, fire_event
+                sent_to = delivered_urls(fire_event("firmware_update", {
                     "device": item["name"],
                     "current_version": item["current"],
                     "available_version": item["available"],
-                })
-        except Exception as e:
-            logger.debug("Webhook fire_event firmware_update (controller) failed: %s", e)
+                }))
+            except Exception as e:
+                logger.debug("Webhook fire_event firmware_update failed: %s", e)
+            try:
+                from app.services.notification_service import notify_firmware_update, is_notifications_enabled
+                if is_notifications_enabled():
+                    notify_firmware_update(item["name"], item["current"], item["available"],
+                                           skip_webhook_urls=sent_to)
+            except Exception as e:
+                errors.append(f"Notification error: {e}")
 
     return {
         "checked": checked,

@@ -54,9 +54,9 @@ When creating a network (manually or via UniFi sync):
 
 **What it is:** User-defined attributes specifically on a VLAN entity (such as billing codes, support teams, switch fabrics).
 
-**Current limitation:** There is no VLAN entity to attach fields to, and custom fields are shown only on device pages.
+**Current limitation:** Custom fields exist for IPs, Devices, and Networks, but not for a dedicated VLAN entity.
 
-**Workaround:** Record VLAN details in the network's **Network Notes** or tags.
+**Workaround:** Add a custom field to the network that uses the VLAN, for example "Billing Code".
 
 ---
 

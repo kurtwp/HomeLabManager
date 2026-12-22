@@ -11,6 +11,7 @@ from app.database.db import get_session
 from app.pages.address_cards import get_address_dialog
 from app.models.ip_address import AssignmentType, IPStatus
 from app.models.tag import Tag, network_tags
+from app.pages.custom_fields import render_custom_fields_for_entity
 from app.pages.components import bar, tag_chip, view_toggle
 from app.pages.subnet_grid import render_subnet_grid
 from app.services.ip_service import create_ip, delete_ip, get_ip_by_address, get_ips_for_network
@@ -153,6 +154,8 @@ def render_detail_panel(network_id: int, run_scan, confirm_delete):
                             ui.notify("DHCP range saved!", type="positive")
 
                         ui.button("Save", on_click=save_dhcp_range).props("color=primary size=sm")
+
+            render_custom_fields_for_entity(session, "network", net_id)
 
             # Notes editor
             with ui.card().classes("w-full mt-4"):

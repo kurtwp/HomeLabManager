@@ -217,6 +217,7 @@ def refresh_all_certificates() -> dict:
         expired = 0
         errors = 0
         newly_expiring = []
+        newly_failed = []
 
         for cert in certs:
             old_days = cert.days_remaining
@@ -241,6 +242,8 @@ def refresh_all_certificates() -> dict:
                     if old_days is None or old_days > cert.alert_days:
                         newly_expiring.append(cert)
             else:
+                if not cert.last_error:  # it was fine until now
+                    newly_failed.append((f"{cert.host}:{cert.port}", result["error"]))
                 cert.last_error = result["error"]
                 cert.is_valid = False
                 errors += 1
@@ -265,6 +268,13 @@ def refresh_all_certificates() -> dict:
                             ),
                             priority="high" if c.days_remaining <= 7 else "normal",
                         )
+            except Exception as e:
+                logger.debug("SSL notification send failed: %s", e)
+
+        if newly_failed:
+            try:
+                from app.services.notification_service import notify_ssl_check_failed
+                notify_ssl_check_failed(newly_failed)
             except Exception as e:
                 logger.debug("SSL notification send failed: %s", e)
 

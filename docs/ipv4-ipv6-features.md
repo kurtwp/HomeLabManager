@@ -13,7 +13,7 @@ This document outlines how the Home Lab Manager handles IPv4 and IPv6 address ma
 | Free Space Calculation | ✅ | ✅ | Automatic used/free/total with utilization percentage |
 | Subnet Calculator | ✅ | ✅ | Calculate, split, and check membership for both protocols |
 | Database Search | ✅ | ✅ | Full-text search across addresses, MACs, hostnames, notes |
-| Custom Fields | ✅ | ✅ | User-defined metadata, shown on device pages |
+| Custom Fields | ✅ | ✅ | User-defined metadata on IP, device and network pages |
 | Static/DHCP Classification | ✅ | ✅ | DHCP range-based assignment type detection |
 | Network Scanning (Nmap/Ping) | ✅ | ⚠️ | Works if targets are reachable; nmap supports IPv6 with `-6` flag |
 | SNMP Discovery | ✅ | ✅ | Queries by IP address regardless of protocol |
@@ -80,7 +80,7 @@ Each network can have a DHCP range defined:
 - **DHCP Start** and **DHCP End** addresses
 - IPs within the range are classified as DHCP
 - IPs outside the range are classified as Static
-- Used by **Ping Scan** and UniFi sync to classify addresses. The **Scan** button and scheduled scans add new addresses as DHCP.
+- Used by scans, **Ping Scan** and UniFi sync to classify the addresses they add
 
 Navigate: **Networks** → click a network → "DHCP Range" section.
 
@@ -103,7 +103,7 @@ User-defined metadata fields:
 - Types: Text, Number, Date, Select (dropdown), Checkbox
 - Assignable to: IPs, Devices, or Networks
 - Fields are managed at **Devices → Custom Fields**
-- Values are shown and editable on device detail pages
+- Values are shown and editable on the IP, device and network pages
 
 ---
 

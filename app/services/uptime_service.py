@@ -13,6 +13,15 @@ from app.models.uptime_monitor import MonitoredHost, UptimeEvent, PingResult
 from app.database.db import get_session
 
 
+def _went_down(session: Session, host_id: int) -> datetime | None:
+    """When the host's current outage was confirmed."""
+    event = session.query(UptimeEvent).filter_by(host_id=host_id, event_type="down") \
+        .order_by(UptimeEvent.timestamp.desc()).first()
+    if not event:
+        return None
+    return event.timestamp.replace(tzinfo=event.timestamp.tzinfo or timezone.utc)
+
+
 def add_monitor(session: Session, ip_address: str, name: str, check_interval: int = 60,
                max_retries: int = 3, retry_interval: int = 30,
                monitor_type: str = "ping", port: int | None = None) -> MonitoredHost:
@@ -221,25 +230,27 @@ def run_checks() -> None:
                     )
                     session.add(event)
 
-                    # Send recovery notification
+                    # Webhook triggers first, so the notification webhook is not sent the same event
+                    sent_to = frozenset()
                     try:
-                        from app.services.notification_service import notify_host_recovered, is_notifications_enabled
-                        if is_notifications_enabled():
-                            notify_host_recovered(host.name, host.ip_address, host.consecutive_failures)
-                    except Exception as notify_err:
-                        logger.warning("Notification error (recovery): %s", notify_err)
-
-                    # Fire webhook triggers
-                    try:
-                        from app.services.webhook_trigger_service import fire_event
-                        fire_event("monitor_up", {
+                        from app.services.webhook_trigger_service import delivered_urls, fire_event
+                        sent_to = delivered_urls(fire_event("monitor_up", {
                             "name": host.name,
                             "ip_address": host.ip_address,
                             "monitor_type": getattr(host, 'monitor_type', 'ping') or 'ping',
                             "port": getattr(host, 'port', None),
-                        })
+                        }))
                     except Exception as e:
                         logger.debug("Webhook fire_event monitor_up failed: %s", e)
+
+                    # Send recovery notification
+                    try:
+                        from app.services.notification_service import notify_host_recovered, is_notifications_enabled
+                        if is_notifications_enabled():
+                            notify_host_recovered(host.name, host.ip_address, host.consecutive_failures,
+                                skip_webhook_urls=sent_to)
+                    except Exception as notify_err:
+                        logger.warning("Notification error (recovery): %s", notify_err)
             else:
                 host.consecutive_failures += 1
                 host.last_seen_down = now
@@ -258,35 +269,38 @@ def run_checks() -> None:
                         )
                         session.add(event)
 
-                        # Send down notification
+                        # Webhook triggers first, so the notification webhook is not sent the same event
+                        sent_to = frozenset()
                         try:
-                            from app.services.notification_service import notify_host_down, is_notifications_enabled
-                            if is_notifications_enabled():
-                                notify_host_down(host.name, host.ip_address, host.consecutive_failures)
-                        except Exception as notify_err:
-                            logger.warning("Notification error (down): %s", notify_err)
-
-                        # Fire webhook triggers
-                        try:
-                            from app.services.webhook_trigger_service import fire_event
-                            fire_event("monitor_down", {
+                            from app.services.webhook_trigger_service import delivered_urls, fire_event
+                            sent_to = delivered_urls(fire_event("monitor_down", {
                                 "name": host.name,
                                 "ip_address": host.ip_address,
                                 "monitor_type": getattr(host, 'monitor_type', 'ping') or 'ping',
                                 "port": getattr(host, 'port', None),
                                 "consecutive_failures": host.consecutive_failures,
-                            })
+                            }))
                         except Exception as e:
                             logger.debug("Webhook fire_event monitor_down failed: %s", e)
+
+                        # Send down notification
+                        try:
+                            from app.services.notification_service import notify_host_down, is_notifications_enabled
+                            if is_notifications_enabled():
+                                notify_host_down(host.name, host.ip_address, host.consecutive_failures,
+                                    skip_webhook_urls=sent_to)
+                        except Exception as notify_err:
+                            logger.warning("Notification error (down): %s", notify_err)
                     else:
                         host.current_status = "down"
 
                         # Send reminder notification every 24 hours while still down
                         try:
                             from app.services.notification_service import is_notifications_enabled, send_notification
-                            if is_notifications_enabled() and host.last_seen_down:
-                                from datetime import timedelta
-                                down_since = host.last_seen_down.replace(tzinfo=timezone.utc) if host.last_seen_down.tzinfo is None else host.last_seen_down
+                            from datetime import timedelta
+                            down_since = _went_down(session, host.id)
+                            # The first reminder is due a day after it went down
+                            if is_notifications_enabled() and (down_since is None or now - down_since >= timedelta(hours=24)):
                                 # Check last notification for this host from the log
                                 from app.models.notification_log import NotificationLog
                                 last_notif = (
@@ -300,7 +314,7 @@ def run_checks() -> None:
                                 )
                                 if not last_notif:
                                     # No notification sent in the last 24h — send reminder
-                                    hours_down = int((now - down_since).total_seconds() / 3600)
+                                    hours_down = int((now - (down_since or now)).total_seconds() / 3600)
                                     send_notification(
                                         subject=f"🔴 REMINDER: {host.name} ({host.ip_address}) still DOWN",
                                         message=(

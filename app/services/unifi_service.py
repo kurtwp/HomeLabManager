@@ -18,6 +18,7 @@ from app.models.device import Device, DeviceType
 from app.models.changelog import EntityType, ActionType
 from app.services import topology_service
 from app.services.changelog_service import log_change
+from app.services import alert_service
 from app.services.drift_service import AUTOMATIC_SOURCES, follows_network, record_observations
 from app.services.jobs import one_at_a_time
 
@@ -299,6 +300,7 @@ def sync_devices(session: Session) -> dict:
     created = 0
     updated = 0
     errors = []
+    before = alert_service.snapshot(session)
 
     # Ensure we have a device type for UniFi devices
     for type_name in ["Gateway", "Switch", "Access Point"]:
@@ -460,6 +462,7 @@ def sync_devices(session: Session) -> dict:
 
     record_observations(session, seen, "unifi")
     session.commit()
+    alert_service.send_alerts(session, before, alert_service.new_devices(before, seen))
     _update_map(session, errors)
     return {"created": created, "updated": updated, "errors": errors}
 
@@ -474,6 +477,7 @@ def sync_clients(session: Session) -> dict:
     updated = 0
     skipped = 0
     errors = []
+    before = alert_service.snapshot(session)
 
     # Pre-load networks for matching
     networks = session.query(Network).all()
@@ -650,6 +654,7 @@ def sync_clients(session: Session) -> dict:
             f"Sample IPs: {', '.join(skipped_ips[:8])}"
         )
 
+    alert_service.send_alerts(session, before, alert_service.new_devices(before, seen))
     _update_map(session, errors)
     return {"created": created, "updated": updated, "skipped": skipped, "marked_inactive": marked_inactive, "errors": errors}
 

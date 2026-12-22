@@ -96,18 +96,27 @@ NOTIFY_TELEGRAM_CHAT_ID=your_chat_id
 
 ## Alert Triggers
 
-These alerts are sent today:
-
 | Alert | Priority | When |
 |-------|----------|------|
 | 🔴 Host Down | High | A monitored host or port stops responding |
-| ⏰ Still down | High | Every 24 hours while it stays down |
+| ⏰ Still down | High | Every 24 hours while it stays down, starting a day after it went down |
 | 🟢 Host Recovered | Normal | A previously down host or port answers again |
 | 📦 Firmware Update | Low | A new firmware version is detected for a UniFi device or application |
+| 🆕 New Device | Normal | A scan or UniFi sync sees a MAC address for the first time |
+| ⚠️ Capacity Warning | Normal | A scan or UniFi sync takes a network to 80% or more of its addresses |
+| 🔍 Scan Complete | Low | A scheduled scan changed something |
+| 🔒 SSL Check Failed | High | A certificate check that was working starts failing |
+| 🌐 Domain Check Failed | Normal | A domain lookup that was working starts failing |
 | 🔒 Certificate expiring | Normal (High at 7 days or less) | A certificate enters its alert days |
 | 🌐 Domain expiring | Normal (High at 7 days or less) | A domain enters its alert days |
 
-The Notifications page also lists **New Device**, **Capacity Warning**, **Scan Complete**, **SSL Check Failed** and **Domain Check Failed**. Nothing sends these yet. Webhook Triggers can report finished scans and unknown MAC addresses.
+To keep messages down:
+
+- Several new devices, or several failing checks, are listed in one message.
+- A MAC address that is already recorded, seen before or on the MAC Watchlist is not new. With no MAC address known yet, the first check reports none.
+- A network that is already at 80% is not reported again. Adding addresses by hand does not send a warning.
+- A scan that reports new devices does not also send **Scan Complete** to the same channels.
+- If a Webhook Trigger has just sent the same event to the notification webhook URL, the notification webhook is skipped. The other channels still get it.
 
 ## Per-Event Preferences
 
@@ -118,7 +127,7 @@ You can control which channels receive notifications for each event type indepen
 
 Uncheck a channel for an event to silence it without disabling the entire channel. For example, you might want "Host Down" alerts via Telegram but "Firmware Update" only via email.
 
-These choices apply to **Host Down**, **Host Recovered** and **Firmware Update**. The "still down" reminder and the certificate and domain expiry alerts go to every enabled channel.
+These choices apply to the alerts listed on the Notifications page. The "still down" reminder and the certificate and domain expiry alerts go to every enabled channel.
 
 > Preferences are stored in the database and take effect immediately — no restart needed.
 
@@ -145,7 +154,7 @@ This helps troubleshoot delivery issues without checking external services.
 4. When a new update is first detected, a notification fires
 5. The **SSL checker** runs every 12 hours and verifies certificate validity
 6. The **domain checker** runs daily and verifies WHOIS expiry dates
-7. For Host Down, Host Recovered and Firmware Update, per-event preferences are checked before sending
+7. Per-event preferences are checked before sending
 8. All notifications are logged to the database regardless of delivery success
 
 ## Tips
