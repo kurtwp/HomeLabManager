@@ -335,6 +335,7 @@ def render_ip_detail(ip_id: int):
             side = ui.column().classes("w-full gap-4 min-w-0")
 
         with side:
+            from app.pages.custom_fields import render_custom_fields_for_entity
             with ui.card().classes("w-full"):
                 ui.label("Record").classes("text-lg font-semibold mb-2")
 
@@ -441,6 +442,8 @@ def render_ip_detail(ip_id: int):
                     free_address(networks, ip.network_id)
                 else:
                     ui.label("Only admins can look for one.").classes("text-gray-500")
+
+            render_custom_fields_for_entity(session, "ip", ip.id)
 
             render_tag_assignment(session, ip)
 

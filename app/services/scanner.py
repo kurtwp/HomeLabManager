@@ -18,14 +18,26 @@ from app.models.ip_address import IPAddress, AssignmentType, IPStatus
 from app.models.network import Network
 from app.models.scan_log import ScanLog
 from app.models.changelog import EntityType, ActionType
+from app.services import alert_service, notification_service
 from app.services.changelog_service import log_change
 from app.services.drift_service import follows_network, record_observations
 from app.services.jobs import one_at_a_time
+from app.services.mac_watchlist_service import KnownMAC
 
 
 def scan_changes(log: ScanLog) -> list[dict]:
     """What a scan did, as {"ip_id", "address", "what"} in address order."""
     return json.loads(log.details)["changes"] if log.details else []
+
+
+def _assignment(network: Network, address: str) -> AssignmentType:
+    """Static when the network has a DHCP range and the address is outside it, else DHCP."""
+    try:
+        start, end = (ipaddress.ip_address(v) for v in (network.dhcp_start, network.dhcp_end))
+        inside = start <= ipaddress.ip_address(address) <= end
+    except (ValueError, TypeError):
+        return AssignmentType.DHCP
+    return AssignmentType.DHCP if inside else AssignmentType.STATIC
 
 
 def resolve_hostname(ip: str) -> str | None:
@@ -96,7 +108,7 @@ def discover_hosts(cidr: str) -> dict[str, str | None]:
 
 
 @one_at_a_time
-def scan_network(session: Session, network_id: int) -> ScanLog:
+def scan_network(session: Session, network_id: int, scheduled: bool = False) -> ScanLog:
     """
     Scan a network for active hosts using nmap ping scan.
 
@@ -104,6 +116,7 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
     - Marks missing IPs as inactive
     - Resolves hostnames via reverse DNS
     - Logs the scan event
+    - Sends alerts; ``scheduled`` scans also report what they changed
     """
     network = session.query(Network).filter(Network.id == network_id).first()
     if not network:
@@ -123,11 +136,9 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
     discovered_hosts = set(discovered)
     with ThreadPoolExecutor(max_workers=20) as executor:
         names = dict(zip(discovered, executor.map(resolve_hostname, discovered)))
-    record_observations(
-        session,
-        [{"address": a, "mac": discovered[a], "hostname": names[a]} for a in discovered],
-        "scan",
-    )
+    before = alert_service.snapshot(session)
+    seen = [{"address": a, "mac": discovered[a], "hostname": names[a]} for a in discovered]
+    record_observations(session, seen, "scan")
 
     # Get existing IPs for this network
     existing_ips = (
@@ -153,7 +164,7 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
                 network_id=network_id,
                 hostname=hostname,
                 mac_address=discovered[host_addr],
-                assignment_type=AssignmentType.DHCP,
+                assignment_type=_assignment(network, host_addr),
                 status=IPStatus.ACTIVE,
                 last_seen=datetime.now(timezone.utc),
                 source="nmap_scan",
@@ -240,36 +251,43 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
         except Exception as e:
             logger.debug("Webhook fire_event %s failed: %s", event, e)
 
-    # Fire webhook triggers for scan_complete
+    # Fire webhook triggers, then the notifications that go with them
+    new = alert_service.new_devices(before, seen)
+    scan_urls: frozenset[str] = frozenset()
+    unknown_urls: frozenset[str] = frozenset()
     try:
-        from app.services.webhook_trigger_service import fire_event
-        fire_event("scan_complete", {
+        from app.services.webhook_trigger_service import delivered_urls, fire_event
+        scan_urls = delivered_urls(fire_event("scan_complete", {
             "network": network.name,
             "cidr": network.cidr,
             "hosts_found": scan_log.hosts_found,
             "hosts_added": hosts_added,
             "hosts_removed": hosts_removed,
             "duration_seconds": scan_log.duration_seconds,
-        })
+        }))
 
-        # Fire unknown_mac events for any new IPs with unrecognized MACs
-        if hosts_added > 0:
-            try:
-                from app.services.mac_watchlist_service import KnownMAC
-                known_count = session.query(KnownMAC).count()
-                if known_count > 0:
-                    from app.services.mac_watchlist_service import detect_unknown_macs
-                    unknowns = detect_unknown_macs(session)
-                    for u in unknowns[:5]:  # Limit to avoid spamming
-                        fire_event("unknown_mac", {
-                            "mac": u["mac"],
-                            "address": u["address"],
-                            "hostname": u["hostname"],
-                            "network": u["network"],
-                        })
-            except Exception as e:
-                logger.debug("Webhook fire_event unknown_mac failed: %s", e)
+        # unknown_mac: only devices seen for the first time, once a watchlist exists
+        if new and session.query(KnownMAC).count():
+            results = []
+            for device in new[:5]:  # Limit to avoid spamming
+                results += fire_event("unknown_mac", {
+                    "mac": device["mac"],
+                    "address": device["address"],
+                    "hostname": device["hostname"] or "",
+                    "network": network.name,
+                })
+            if len(new) <= 5:  # otherwise the notification still has to name the rest
+                unknown_urls = delivered_urls(results)
     except Exception as e:
         logger.debug("Webhook fire_event scan_complete failed: %s", e)
+
+    told = alert_service.send_alerts(session, before, new, skip_webhook_urls=unknown_urls)
+    if scheduled and changes:
+        try:
+            notification_service.notify_scan_complete(
+                network.name, [f"{c['address']}: {c['what']}" for c in changes],
+                skip_webhook_urls=scan_urls, exclude_channels=frozenset(told))
+        except Exception as e:
+            logger.warning("Scan notification failed: %s", e)
 
     return scan_log

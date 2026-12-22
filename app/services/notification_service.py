@@ -4,6 +4,7 @@ Supports multiple channels with per-event toggle via NotificationPreference.
 Configure channels via .env variables.
 """
 
+import ipaddress
 import os
 import json
 import smtplib
@@ -95,6 +96,8 @@ def send_notification(
     message: str,
     priority: str = "normal",
     event_type: str | None = None,
+    skip_webhook_urls: frozenset[str] = frozenset(),
+    exclude_channels: frozenset[str] = frozenset(),
 ) -> list[dict]:
     """
     Send a notification through all enabled channels.
@@ -106,6 +109,9 @@ def send_notification(
         event_type: Event category (e.g. "host_down", "new_device"). If provided,
                     per-channel preferences from notification_preferences table are
                     checked before sending.
+        skip_webhook_urls: URLs a webhook trigger has just posted this same event
+                    to. The notification webhook is not sent there a second time.
+        exclude_channels: Channels already told about this by another alert.
 
     Returns:
         List of results per channel: [{"channel": str, "success": bool, "error": str|None}]
@@ -118,6 +124,9 @@ def send_notification(
     skipped_channels: set[str] = set()
     if event_type:
         skipped_channels = _get_disabled_channels(event_type)
+    skipped_channels = skipped_channels | set(exclude_channels)
+    if config["webhook_url"] in skip_webhook_urls:
+        skipped_channels.add("webhook")
 
     channels = [
         ("email", config["email_enabled"], lambda: _send_email(config, subject, message)),
@@ -333,7 +342,8 @@ def get_event_type_label(event_type: str) -> str:
 
 # --- Convenience Functions for Common Alerts ---
 
-def notify_host_down(host_name: str, ip_address: str, consecutive_failures: int) -> list[dict]:
+def notify_host_down(host_name: str, ip_address: str, consecutive_failures: int,
+                     skip_webhook_urls: frozenset[str] = frozenset()) -> list[dict]:
     """Send alert when an uptime-monitored host goes down."""
     subject = f"🔴 Host DOWN: {host_name} ({ip_address})"
     message = (
@@ -341,10 +351,12 @@ def notify_host_down(host_name: str, ip_address: str, consecutive_failures: int)
         f"Consecutive failures: {consecutive_failures}\n"
         f"Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
     )
-    return send_notification(subject, message, priority="high", event_type="host_down")
+    return send_notification(subject, message, priority="high", event_type="host_down",
+                             skip_webhook_urls=skip_webhook_urls)
 
 
-def notify_host_recovered(host_name: str, ip_address: str, downtime_checks: int) -> list[dict]:
+def notify_host_recovered(host_name: str, ip_address: str, downtime_checks: int,
+                          skip_webhook_urls: frozenset[str] = frozenset()) -> list[dict]:
     """Send alert when a host recovers from being down."""
     subject = f"🟢 Host RECOVERED: {host_name} ({ip_address})"
     message = (
@@ -352,10 +364,12 @@ def notify_host_recovered(host_name: str, ip_address: str, downtime_checks: int)
         f"Was down for {downtime_checks} check(s).\n"
         f"Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
     )
-    return send_notification(subject, message, priority="normal", event_type="host_recovered")
+    return send_notification(subject, message, priority="normal", event_type="host_recovered",
+                             skip_webhook_urls=skip_webhook_urls)
 
 
-def notify_firmware_update(device_name: str, current_version: str, available_version: str) -> list[dict]:
+def notify_firmware_update(device_name: str, current_version: str, available_version: str,
+                           skip_webhook_urls: frozenset[str] = frozenset()) -> list[dict]:
     """Send alert when a firmware update is available."""
     subject = f"📦 Firmware update: {device_name}"
     message = (
@@ -364,20 +378,36 @@ def notify_firmware_update(device_name: str, current_version: str, available_ver
         f"Available: {available_version}\n"
         f"Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
     )
-    return send_notification(subject, message, priority="low", event_type="firmware_update")
+    return send_notification(subject, message, priority="low", event_type="firmware_update",
+                             skip_webhook_urls=skip_webhook_urls)
 
 
-def notify_new_device(device_name: str, ip_address: str, mac_address: str) -> list[dict]:
-    """Send alert when a new device is detected on the network."""
-    subject = f"🆕 New device: {device_name}"
-    message = (
-        f"A new device was detected on the network.\n"
-        f"Name: {device_name}\n"
-        f"IP: {ip_address}\n"
-        f"MAC: {mac_address}\n"
-        f"Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
-    )
-    return send_notification(subject, message, priority="normal", event_type="new_device")
+LISTED = 10  # lines in one alert before the rest are counted
+
+
+def _listed(lines: list[str]) -> str:
+    more = len(lines) - LISTED
+    return "\n".join(lines[:LISTED] + ([f"and {more} more"] if more > 0 else []))
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
+
+
+def host_count(cidr: str) -> int:
+    """Usable addresses in a network."""
+    size = ipaddress.ip_network(cidr, strict=False).num_addresses
+    return size - 2 if size > 2 else size
+
+
+def notify_new_devices(devices: list[dict], skip_webhook_urls: frozenset[str] = frozenset()) -> list[dict]:
+    """One alert for the devices a check saw for the first time (address, mac, hostname)."""
+    names = [d.get("hostname") or d["address"] for d in devices]
+    subject = f"🆕 New device: {names[0]}" if len(devices) == 1 else f"🆕 {len(devices)} new devices"
+    lines = [f"{d.get('hostname') or 'No name'}, {d['address']}, {d['mac']}" for d in devices]
+    message = f"Seen on the network for the first time:\n{_listed(lines)}\nTime: {_now()}"
+    return send_notification(subject, message, priority="normal", event_type="new_device",
+                             skip_webhook_urls=skip_webhook_urls)
 
 
 def notify_capacity_warning(network_name: str, used: int, total: int) -> list[dict]:
@@ -387,42 +417,34 @@ def notify_capacity_warning(network_name: str, used: int, total: int) -> list[di
     message = (
         f"Network '{network_name}' is at {pct}% capacity.\n"
         f"Used: {used} / {total} addresses\n"
-        f"Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
+        f"Time: {_now()}"
     )
     return send_notification(subject, message, priority="normal", event_type="capacity_warning")
 
 
-def notify_scan_complete(networks_scanned: int, new_devices: int) -> list[dict]:
-    """Send notification when a scheduled scan finishes."""
-    subject = f"🔍 Scan complete: {networks_scanned} network(s)"
-    message = (
-        f"Network scan completed.\n"
-        f"Networks scanned: {networks_scanned}\n"
-        f"New devices found: {new_devices}\n"
-        f"Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
-    )
-    return send_notification(subject, message, priority="low", event_type="scan_complete")
+def notify_scan_complete(network_name: str, changes: list[str],
+                         skip_webhook_urls: frozenset[str] = frozenset(),
+                         exclude_channels: frozenset[str] = frozenset()) -> list[dict]:
+    """Send notification when a scheduled scan changed something."""
+    subject = f"🔍 Scan of {network_name}: {len(changes)} change{'' if len(changes) == 1 else 's'}"
+    message = f"{_listed(changes)}\nTime: {_now()}"
+    return send_notification(subject, message, priority="low", event_type="scan_complete",
+                             skip_webhook_urls=skip_webhook_urls, exclude_channels=exclude_channels)
 
 
-def notify_ssl_check_failed(domain: str, error: str) -> list[dict]:
-    """Send alert when an SSL certificate check fails."""
-    subject = f"🔒 SSL check failed: {domain}"
-    message = (
-        f"SSL certificate check failed for '{domain}'.\n"
-        f"Error: {error}\n"
-        f"Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
-    )
+def notify_ssl_check_failed(failures: list[tuple[str, str]]) -> list[dict]:
+    """One alert for certificate checks that have started failing (name, error)."""
+    subject = (f"🔒 SSL check failed: {failures[0][0]}" if len(failures) == 1
+               else f"🔒 {len(failures)} SSL checks failed")
+    message = f"{_listed([f'{name}: {error}' for name, error in failures])}\nTime: {_now()}"
     return send_notification(subject, message, priority="high", event_type="ssl_check_failed")
 
 
-def notify_domain_check_failed(domain: str, error: str) -> list[dict]:
-    """Send alert when a domain WHOIS check fails."""
-    subject = f"🌐 Domain check failed: {domain}"
-    message = (
-        f"Domain WHOIS check failed for '{domain}'.\n"
-        f"Error: {error}\n"
-        f"Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
-    )
+def notify_domain_check_failed(failures: list[tuple[str, str]]) -> list[dict]:
+    """One alert for domain lookups that have started failing (domain, error)."""
+    subject = (f"🌐 Domain check failed: {failures[0][0]}" if len(failures) == 1
+               else f"🌐 {len(failures)} domain checks failed")
+    message = f"{_listed([f'{name}: {error}' for name, error in failures])}\nTime: {_now()}"
     return send_notification(subject, message, priority="normal", event_type="domain_check_failed")
 
 

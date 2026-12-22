@@ -114,6 +114,6 @@ def _run_scan(network_id: int):
             _drop_job(network_id)  # its network was deleted
             return
         try:
-            scan_network(session, network_id)
+            scan_network(session, network_id, scheduled=True)
         except Exception as e:
             logger.error("Scheduled scan failed for network %s: %s", network_id, e)

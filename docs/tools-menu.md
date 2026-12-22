@@ -124,7 +124,7 @@ Extend the data model without code changes at `/custom-fields`.
 
 ### What Are Custom Fields?
 
-Custom fields let you add arbitrary attributes to devices (IP and network fields can be defined, but no page shows them yet) beyond the built-in fields. Useful for tracking things like purchase dates, warranty info, department ownership, or anything specific to your environment.
+Custom fields let you add arbitrary attributes to IPs, devices, or networks beyond the built-in fields. Useful for tracking things like purchase dates, warranty info, department ownership, or anything specific to your environment.
 
 ### Field Types
 
@@ -142,7 +142,7 @@ Click **New Field** and configure:
 
 | Setting | Description |
 |---------|-------------|
-| Field Name | Label shown on the device page |
+| Field Name | Label shown on entity detail pages |
 | Field Type | Text, Number, Date, Select, or Checkbox |
 | Entity Type | Which entities get this field: IP, Device, or Network |
 | Options | Comma-separated choices (for Select type only) |
@@ -151,7 +151,7 @@ Click **New Field** and configure:
 
 ### Where Custom Fields Appear
 
-Fields with entity type "Device" appear on each device page, in a "Custom Fields" card with a Save button. Fields defined for IPs or networks are not shown on those pages yet.
+Each field appears on the pages of its entity type (IP, device or network), in a "Custom Fields" card with a Save button.
 
 ### Managing Fields
 

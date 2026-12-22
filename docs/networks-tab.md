@@ -41,11 +41,11 @@ Click the **Add Network** button to open the creation dialog. Fields include:
 
 The DHCP range is used by:
 
-- **Ping Scan** and **UniFi sync**, to record an address as DHCP (inside the range) or Static (outside it).
+- **Scan**, scheduled scans, **Ping Scan** and **UniFi sync**, to record an address as DHCP (inside the range) or Static (outside it).
 - **Records vs. network** and the home page, to point out static addresses inside the range.
 - **Get an address**, so it does not suggest an address inside the range.
 
-The **Scan** button and scheduled scans do not use the range. They add every new address as DHCP.
+A scan sets this only on the records it adds. Records you already have keep their type. Without a range, new addresses are recorded as DHCP.
 
 ### Filtering
 

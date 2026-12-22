@@ -12,7 +12,7 @@ Open **Admin → Webhook Triggers** in the side menu, or navigate to `/webhook-t
 |---|---|---|
 | Purpose | Alert you about problems | Automate workflows |
 | Channels | Email, Pushover, one webhook URL | Per-trigger custom URLs |
-| Events | Fixed (monitor down/up, firmware, certificate and domain expiry) | Configurable (9 event types) |
+| Events | Fixed (see the Notifications topic) | Configurable (9 event types) |
 | Config | .env file / Settings page | UI-based rules |
 | Filter | None | Optional per-trigger filter |
 
@@ -27,7 +27,7 @@ Both can coexist — notifications alert you, triggers automate responses.
 | `scan_complete` | A network scan (ping/nmap) finishes | ✅ Active |
 | `ip_active` | A new IP is discovered during a scan | ✅ Active |
 | `ip_inactive` | An IP is marked inactive during a scan | ✅ Active |
-| `unknown_mac` | Unrecognized MACs found after a scan | ✅ Active |
+| `unknown_mac` | A network scan sees a MAC for the first time (with a MAC Watchlist) | ✅ Active |
 | `firmware_update` | A firmware update is available for a device | ✅ Active |
 | `new_device` | A new device is added to the inventory | 🔜 Planned |
 | `capacity_warning` | A network's utilization exceeds 80% | 🔜 Planned |

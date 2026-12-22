@@ -104,6 +104,11 @@ def delete_trigger(session: Session, trigger_id: int) -> bool:
 
 # --- Fire Logic ---
 
+def delivered_urls(results: list[dict]) -> frozenset[str]:
+    """The URLs that ``fire_event`` reached."""
+    return frozenset(r["url"] for r in results if r.get("success") and r.get("url"))
+
+
 def fire_event(event_type: str, payload: dict) -> list[dict]:
     """
     Fire all enabled triggers matching the event type.
@@ -113,7 +118,7 @@ def fire_event(event_type: str, payload: dict) -> list[dict]:
         payload: Event data to send in the webhook body
 
     Returns:
-        List of results: [{"trigger": str, "success": bool, "error": str|None}]
+        List of results: [{"trigger": str, "url": str, "success": bool, "error": str|None}]
     """
     with get_session() as session:
         results = []
@@ -164,11 +169,11 @@ def fire_event(event_type: str, payload: dict) -> list[dict]:
                     r = httpx.post(url, json=send_data, timeout=10.0)
                     if r.status_code >= 400:
                         error_detail = r.text[:200] if r.text else f"HTTP {r.status_code}"
-                        results.append({"trigger": trigger.name, "success": False, "error": error_detail})
+                        results.append({"trigger": trigger.name, "url": url, "success": False, "error": error_detail})
                     else:
-                        results.append({"trigger": trigger.name, "success": True, "error": None})
+                        results.append({"trigger": trigger.name, "url": url, "success": True, "error": None})
                 except Exception as e:
-                    results.append({"trigger": trigger.name, "success": False, "error": str(e)})
+                    results.append({"trigger": trigger.name, "url": url, "success": False, "error": str(e)})
 
                 # Update trigger stats
                 trigger.last_fired = datetime.now(timezone.utc)

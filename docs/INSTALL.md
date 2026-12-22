@@ -131,13 +131,19 @@ Open `http://<your-server-ip>:8080` to check it, then press Ctrl+C to stop the t
 
 ## Step 7: Create Systemd Service
 
-Create the service file:
+Copy the included service file:
+
+```bash
+sudo cp /opt/HomeLabManager/homeipmanager.service /etc/systemd/system/
+```
+
+Edit it if you need to (the default runs as root so it can use port 80):
 
 ```bash
 sudo nano /etc/systemd/system/homeipmanager.service
 ```
 
-Paste these contents:
+Contents:
 
 ```ini
 [Unit]
@@ -339,6 +345,7 @@ sudo systemctl start homeipmanager
 ├── .env                 # Secrets and settings (NOT in git)
 ├── home_lab_manager.db  # SQLite database (NOT in git)
 ├── requirements.txt     # Python dependencies
+├── homeipmanager.service # Systemd unit file
 ├── alembic.ini          # Database migration settings
 ├── alembic/             # Database migrations
 ├── app/
