@@ -77,7 +77,8 @@ Copy `.env.example` to `.env` and set your values:
 | `APP_TITLE` | Browser tab title | `Home Lab Manager` |
 | `APP_PORT` | Web server port | `8080` |
 | `STORAGE_SECRET` | NiceGUI session encryption key | auto-generated |
-| `API_KEY` | REST API authentication key | — |
+| `API_KEY` | REST API key with full access | — |
+| `API_READ_ONLY_KEY` | Optional REST API key that can read but not change anything | — |
 | `UNIFI_API_KEY` | UniFi Network API key | — |
 | `UNIFI_BASE_URL` | UniFi console URL | `https://192.168.2.254` |
 | `UNIFI_SITE_ID` | UniFi site UUID | — |
