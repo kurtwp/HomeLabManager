@@ -121,6 +121,10 @@ html[data-theme=dark] .theme-dark {{ background:rgb(var(--brand)) !important; co
 .data-table tr:hover td {{ background:rgb(var(--raised)); }}
 button.ip-cell {{ cursor:pointer; }}
 button.ip-cell:hover {{ outline:2px solid rgb(var(--brand)); }}
+.card-grid {{ display:grid; grid-template-columns:repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap:.75rem; width:100%; }}
+.bit {{ height:2.25rem; display:flex; align-items:center; justify-content:center; border-radius:4px;
+  border:1px dashed rgb(var(--line)); font:500 .8rem 'JetBrains Mono',ui-monospace,monospace; }}
+.bit-net {{ border:1px solid rgb(var(--brand)); background:rgb(var(--brand) / .25); }}
 @media (prefers-reduced-motion: reduce) {{ * {{ transition:none !important; animation:none !important; }} }}
 """
 
