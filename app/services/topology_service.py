@@ -5,6 +5,8 @@ That is saved at each UniFi sync; the map is drawn from the saved copy.
 Anything UniFi doesn't place is listed as such, never guessed.
 """
 
+import re
+import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
@@ -12,11 +14,12 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.models.address_history import AddressService
-from app.models.ip_address import IPAddress
+from app.models.ip_address import IPAddress, IPStatus
+from app.models.observation import Observation
 from app.models.topology import TopologyNode
 from app.models.uptime_monitor import MonitoredHost
 from app.services.address_service import PORTS
-from app.services.drift_service import normalize_mac
+from app.services.drift_service import CURRENT, normalize_mac
 from config import UNIFI_API_KEY, UNIFI_BASE_URL
 
 GATEWAYS = {"ugw", "udm", "uxg"}
@@ -180,11 +183,62 @@ def below(node: Node) -> list[Node]:
     return found
 
 
+# --- What a failure takes with it ---
+
+def local_addresses() -> set[str]:
+    """This server's own addresses. A scan sees no MAC for them."""
+    try:
+        result = subprocess.run(["ip", "-4", "-o", "addr", "show", "scope", "global"],
+                                capture_output=True, text=True, timeout=5)
+    except (subprocess.TimeoutExpired, OSError):
+        return set()
+    return set(re.findall(r"\binet (\d+\.\d+\.\d+\.\d+)/", result.stdout))
+
+
+def _other_addresses(session: Session, network: Map, nodes: list[Node]) -> dict[str, str]:
+    """Further addresses known to be on these machines: address -> machine name.
+
+    Known means the same MAC, the same linked device, or both on this server.
+    Names are not enough.
+    """
+    # An inactive record is likely an address the machine has since given up
+    records = session.query(IPAddress.address, IPAddress.mac_address, IPAddress.device_id) \
+        .filter(IPAddress.status != IPStatus.INACTIVE).all()
+    macs = {address: normalize_mac(mac) for address, mac, _ in records}
+    # What a recent check saw overrules an older record
+    recent = session.query(Observation).filter(Observation.last_seen >= utcnow() - CURRENT,
+                                               Observation.mac_address.isnot(None))
+    for seen in recent.order_by(Observation.last_seen):
+        macs[seen.address] = normalize_mac(seen.mac_address)
+    devices = {address: device for address, _, device in records if device}
+    local = local_addresses()
+    mapped = {n.ip for n in network.nodes.values() if n.ip}
+
+    extra: dict[str, str] = {}
+    for node in nodes:
+        same = {address for address, mac in macs.items() if mac == node.mac}
+        if node.ip in devices:
+            same |= {address for address, device in devices.items() if device == devices[node.ip]}
+        if node.ip in local:
+            same |= local
+        for address in same - mapped:
+            extra[address] = node.name
+    return extra
+
+
 @dataclass(frozen=True)
 class Lost:
     name: str
     where: str
+    ports: tuple[int, ...]
     down: bool  # already down now
+
+    @property
+    def label(self) -> str:
+        if not self.ports:
+            return self.name
+        word = "port" if len(self.ports) == 1 else "ports"
+        return f"{self.name} ({word} {', '.join(map(str, self.ports))})"
 
 
 @dataclass
@@ -193,26 +247,47 @@ class Impact:
     devices: list[Node]  # UniFi switches and access points
     clients: list[Node]
     services: list[Lost]
+    also: list[tuple[str, str]]  # second addresses: (address, machine)
 
 
 def impact(session: Session, network: Map, mac: str) -> Impact:
     node = network.nodes[mac]
     lost = below(node)
     at = {n.ip: n.name for n in [node, *lost] if n.ip}
-    found: dict[tuple, Lost] = {}
-    for row in session.query(AddressService).filter(AddressService.address.in_(at)):
+    extra = _other_addresses(session, network, [node, *lost])
+    everywhere = {**extra, **at}
+
+    # One entry per name on each machine, whatever found it and however often
+    found: dict[tuple, dict] = {}
+
+    def add(address: str, name: str | None, port: int | None, down: bool = False) -> None:
+        machine = everywhere[address]
+        # A port nobody has named stays its own entry
+        key = (machine, name.lower()) if name else (machine, port)
+        entry = found.setdefault(key, {"name": name or PORTS.get(port, "Service"), "where": machine,
+                                       "ports": set(), "down": False})
+        if port:
+            entry["ports"].add(port)
+        entry["down"] = entry["down"] or down
+
+    used: set[str] = set()
+    monitors = session.query(MonitoredHost).filter(MonitoredHost.ip_address.in_(everywhere),
+                                                   MonitoredHost.is_enabled == True).all()  # noqa: E712
+    named = {(m.ip_address, m.port): m.name for m in monitors if m.monitor_type == "port"}
+    for row in session.query(AddressService).filter(AddressService.address.in_(everywhere)):
         if row.is_open:
-            found[(row.address, row.port)] = Lost(row.name or PORTS.get(row.port, f"Port {row.port}"),
-                                                  at[row.address], False)
-    for monitor in session.query(MonitoredHost).filter(MonitoredHost.ip_address.in_(at),
-                                                       MonitoredHost.is_enabled == True):  # noqa: E712
+            used.add(row.address)
+            add(row.address, row.name or named.get((row.address, row.port)), row.port)
+    for monitor in monitors:
+        used.add(monitor.ip_address)
         port = monitor.port if monitor.monitor_type == "port" else None
         down = monitor.current_status == "down"
-        if port is None:
-            if monitor.name.lower() == at[monitor.ip_address].lower():
-                continue  # the device itself is already counted
-            found[(monitor.ip_address, monitor.name)] = Lost(monitor.name, at[monitor.ip_address], down)
-        else:
-            found[(monitor.ip_address, port)] = Lost(monitor.name, at[monitor.ip_address], down)
-    return Impact(node, [n for n in lost if n.kind != "client"], [n for n in lost if n.kind == "client"],
-                  sorted(found.values(), key=lambda s: (not s.down, s.where.lower(), s.name.lower())))
+        if port is None and monitor.name.lower() == everywhere[monitor.ip_address].lower():
+            continue  # it watches the machine itself, which is already counted
+        add(monitor.ip_address, monitor.name, port, down)
+
+    return Impact(
+        node, [n for n in lost if n.kind != "client"], [n for n in lost if n.kind == "client"],
+        sorted((Lost(e["name"], e["where"], tuple(sorted(e["ports"])), e["down"]) for e in found.values()),
+               key=lambda s: (not s.down, s.where.lower(), s.name.lower(), s.ports)),
+        sorted((address, name) for address, name in extra.items() if address in used))

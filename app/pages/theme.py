@@ -158,6 +158,9 @@ html[data-theme=dark] .theme-dark {{ background:rgb(var(--brand)) !important; co
 .map-selected {{ background:rgb(var(--brand) / .18); border-width:3px; }}
 .map-lost {{ background:rgb(var(--warn) / .14); }}
 .map-down {{ border-color:rgb(var(--bad)); }}
+.map-single {{ display:contents; }}
+.map-group {{ display:flex; flex-direction:column; align-items:center; padding:.5rem;
+  border:1px solid rgb(var(--line)); border-radius:14px; background:rgb(var(--raised) / .5); }}
 .map-clients {{ display:flex; flex-direction:column; gap:.3rem; padding-top:.5rem; align-items:center; }}
 @media (max-width:1100px) {{ .map-grid {{ grid-template-columns:minmax(0,1fr); }} }}
 @media (max-width:700px) {{
@@ -167,6 +170,7 @@ html[data-theme=dark] .theme-dark {{ background:rgb(var(--brand)) !important; co
   .map-tree ul::before, .map-tree ul > li::before, .map-tree ul > li::after {{ display:none; }}
   .map-tree ul {{ border-left:2px solid rgb(var(--line)); }}
   .map-node {{ width:100%; }}
+  .map-group {{ align-items:stretch; }}
   .map-clients {{ align-items:stretch; padding-left:1rem; }} }}
 .data-table {{ width:100%; border-collapse:collapse; font-size:.875rem; text-align:left; }}
 .data-table th {{ padding:.5rem; font-size:.75rem; font-weight:600; color:rgb(var(--muted));
