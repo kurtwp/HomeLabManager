@@ -1,15 +1,23 @@
 """IP address listing and detail pages."""
 
+from datetime import datetime, timezone
+
 from nicegui import ui
 
-from app.database.db import get_session_direct as get_session
+from app.database.db import get_session as get_fresh_session, get_session_direct as get_session
 from app.models.ip_address import IPAddress, AssignmentType, IPStatus
 from app.models.network import Network
 from app.models.tag import Tag, ip_tags
 from app.services.ip_service import create_ip, get_ips_for_network, get_ip_by_id, update_ip, delete_ip
 from app.services.network_service import get_all_networks
 from app.utils.formatters import format_timestamp
+from app.models.uptime_monitor import MonitoredHost
+from app.pages.address_cards import free_address, history_card, services_card
 from app.pages.layout import page_layout
+from app.services import address_service as addresses
+from app.services.drift_service import normalize_mac
+from app.services.permissions import admin_only, can_write
+from app.services.wol_service import send_wol
 
 
 def render_ips():
@@ -245,33 +253,90 @@ def render_ip_detail(ip_id: int):
     from app.pages.tag_assignment import render_tag_assignment
     from app.services.oui_service import lookup_manufacturer
 
+    writer = can_write()
+    networks = [(n.id, f"{n.name} ({n.cidr})") for n in get_all_networks(session)]
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    same_mac = []
+    if ip.mac_address:
+        same_mac = session.query(IPAddress).filter(
+            IPAddress.mac_address == ip.mac_address, IPAddress.id != ip.id).all()
+    monitor = session.query(MonitoredHost).filter(
+        MonitoredHost.ip_address == ip.address, MonitoredHost.monitor_type != "port").first()
+
+    @admin_only
+    def wake():
+        sent = send_wol(ip.mac_address)
+        ui.notify("Wake-on-LAN packet sent" if sent else "The wake packet could not be sent",
+                  type="positive" if sent else "negative")
+
+    @admin_only
+    def do_delete():
+        address = ip.address
+        delete_ip(session, ip.id)
+        ui.notify(f"Deleted {address}", type="warning")
+        ui.navigate.to("/ips")
+
+    @admin_only
+    def edit():
+        with ui.dialog() as dialog, ui.card().classes("w-80"):
+            ui.label("Edit address").classes("text-lg font-semibold")
+            hostname = ui.input("Hostname", value=ip.hostname or "").classes("w-full")
+            mac = ui.input("MAC address", value=ip.mac_address or "").classes("w-full")
+            kind = ui.select({t.value: t.value.upper() for t in AssignmentType},
+                             value=ip.assignment_type.value, label="Type").classes("w-full")
+
+            @admin_only
+            def save():
+                if mac.value and not normalize_mac(mac.value):
+                    ui.notify("That is not a MAC address", type="warning")
+                    return
+                with get_fresh_session() as fresh:
+                    update_ip(fresh, ip_id, hostname=(hostname.value or "").strip() or None,
+                              mac_address=normalize_mac(mac.value),
+                              assignment_type=AssignmentType(kind.value))
+                ui.navigate.to(f"/ips/{ip_id}")
+
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button("Cancel", on_click=dialog.close).props("flat no-caps")
+                ui.button("Save", on_click=save).props("color=primary no-caps")
+        dialog.open()
+
     with ui.column().classes("page-container w-full"):
         # Header
-        with ui.row().classes("items-center gap-4"):
-            ui.button(icon="arrow_back", on_click=lambda: ui.navigate.to("/ips")).props(
-                "flat round"
-            )
-            ui.label(ip.address).classes("text-3xl font-bold font-mono")
-            status_color = "green" if ip.status == IPStatus.ACTIVE else "red"
-            ui.badge(ip.status.value.upper()).props(f"color={status_color}")
-            ui.badge(ip.assignment_type.value.upper()).props("color=blue outline")
+        with ui.row().classes("w-full items-center justify-between gap-2"):
+            with ui.row().classes("items-center gap-3"):
+                ui.button(icon="arrow_back", on_click=lambda: ui.navigate.to("/ips")).props(
+                    'flat round aria-label="All addresses"'
+                )
+                with ui.column().classes("gap-0"):
+                    with ui.row().classes("items-center gap-3"):
+                        ui.label(ip.address).classes("text-3xl font-bold font-mono")
+                        if ip.hostname:
+                            ui.label(ip.hostname).classes("text-2xl font-bold")
+                        status_color = {IPStatus.ACTIVE: "green", IPStatus.INACTIVE: "red"}.get(ip.status, "grey")
+                        ui.badge(ip.status.value.upper()).props(f"color={status_color}")
+                    if ip.network:
+                        vlan = f", VLAN {ip.network.vlan_id}" if ip.network.vlan_id else ""
+                        ui.link(f"{ip.network.name}{vlan}", f"/networks/{ip.network_id}").classes("text-sm")
+            if writer:
+                with ui.row().classes("gap-2"):
+                    if normalize_mac(ip.mac_address):
+                        ui.button("Wake", on_click=wake).props("outline no-caps")
+                    ui.button("Edit", icon="edit", on_click=edit).props("color=primary no-caps")
+                    ui.button("Delete", icon="delete", on_click=do_delete).props("color=red outline no-caps")
 
-            def do_delete():
-                delete_ip(session, ip.id)
-                ui.notify(f"Deleted {ip.address}", type="warning")
-                ui.navigate.to("/ips")
+        side = None
+        with ui.element("div").classes("address-grid"):
+            with ui.column().classes("w-full gap-4 min-w-0"):
+                history_card(addresses.history(session, ip.address, now), addresses.local_day(now))
+                services_card(ip.address)
+                from app.pages.notes_component import render_notes
+                render_notes(session, "ip", ip.id)
+            side = ui.column().classes("w-full gap-4 min-w-0")
 
-            ui.button("Delete", icon="delete", on_click=do_delete).props(
-                "color=red outline size=sm"
-            )
-
-        ui.separator().classes("my-4")
-
-        with ui.row().classes("w-full gap-4 flex-wrap"):
-            # Info panel
-            with ui.card().classes("w-80"):
-                ui.label("Details").classes("text-lg font-semibold mb-2")
-                ui.label(f"Hostname: {ip.hostname or '—'}")
+        with side:
+            with ui.card().classes("w-full"):
+                ui.label("Record").classes("text-lg font-semibold mb-2")
 
                 # MAC with manufacturer lookup
                 mac_str = ip.mac_address or ""
@@ -281,11 +346,18 @@ def render_ip_detail(ip_id: int):
                     manufacturer = None
                 mac_display = f"{mac_str} ({manufacturer})" if manufacturer else (mac_str or "—")
                 ui.label(f"MAC: {mac_display}")
-                ui.label(f"Network: {ip.network.name if ip.network else '—'}")
+                if same_mac:
+                    with ui.row().classes("items-center gap-1"):
+                        ui.label("Same MAC is also on")
+                        for other in same_mac:
+                            ui.link(other.address, f"/ips/{other.id}").classes("font-mono")
+                ui.label(f"Type: {ip.assignment_type.value.capitalize()}")
                 ui.label(f"Last Seen: {format_timestamp(ip.last_seen)}")
                 ui.label(f"Created: {format_timestamp(ip.created_at)}")
                 if ip.device:
-                    ui.label(f"Device: {ip.device.name}")
+                    ui.link(f"Device: {ip.device.name}", f"/devices/{ip.device_id}")
+                if monitor and monitor.total_checks:
+                    ui.label(f"Uptime: {monitor.uptime_percent}% of checks")
 
                 # Device type selector
                 ui.separator().classes("my-2")
@@ -363,13 +435,13 @@ def render_ip_detail(ip_id: int):
                     "color=primary size=sm"
                 ).classes("mt-1")
 
-            # Notes
-            with ui.column().classes("flex-1 min-w-[400px]"):
-                from app.pages.notes_component import render_notes
-                render_notes(session, "ip", ip.id)
+            with ui.card().classes("w-full"):
+                ui.label("Get an address").classes("text-lg font-semibold")
+                if writer and networks:
+                    free_address(networks, ip.network_id)
+                else:
+                    ui.label("Only admins can look for one.").classes("text-gray-500")
 
-        # Tags — constrained width
-        with ui.column().classes("w-80"):
             render_tag_assignment(session, ip)
 
     session.close()

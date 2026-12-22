@@ -8,6 +8,7 @@ from app.database.db import get_session
 from app.models.ip_address import AssignmentType, IPAddress
 from app.models.device import Device
 from app.models.uptime_monitor import MonitoredHost
+from app.pages.address_cards import get_address_dialog
 from app.pages.components import bar
 from app.pages.job_status import job_status, start_job
 from app.pages.layout import page_layout
@@ -52,6 +53,12 @@ def render_dashboard():
         content.refresh()
 
     @admin_only
+    def same_machine(shared):
+        with get_session() as session:
+            attention.accept_shared_mac(session, shared)
+        content.refresh()
+
+    @admin_only
     def trust(mac: str):
         with ui.dialog() as dialog, ui.card().classes("w-80"):
             ui.label("Name and trust this device").classes("text-lg font-semibold")
@@ -72,6 +79,10 @@ def render_dashboard():
                 ui.button("Cancel", on_click=dialog.close).props("flat no-caps")
                 ui.button("Trust", on_click=save).props("color=primary no-caps")
         dialog.open()
+
+    def get_address():
+        with dialogs:  # outside the list, which redraws itself
+            get_address_dialog([(i, f"{name} ({cidr})") for i, name, cidr in networks], networks[0][0])
 
     def toggle_all():
         show_all["on"] = not show_all["on"]
@@ -104,7 +115,9 @@ def render_dashboard():
                     ui.label(f"Network last checked {attention.ago(checked, now)}." if checked
                              else "The network has not been checked yet.").classes("text-sm text-gray-500")
                 if writer and networks:
-                    ui.button("Scan now", icon="radar", on_click=scan_all).props("outline no-caps")
+                    with ui.row().classes("gap-2"):
+                        ui.button("Scan now", icon="radar", on_click=scan_all).props("outline no-caps")
+                        ui.button("Get an address", on_click=get_address).props("color=primary no-caps")
 
             with ui.card().classes("w-full gap-0"):
                 ui.label("Needs attention").classes("text-lg font-semibold mb-2")
@@ -158,6 +171,9 @@ def render_dashboard():
                         ui.button("Wake", on_click=lambda m=item.wake_mac: wake(m)).props("flat dense no-caps")
                     if writer and item.finding and item.kind == "new":
                         ui.button("Keep", on_click=lambda f=item.finding: ignore(f)).props("flat dense no-caps")
+                    if writer and item.shared:
+                        ui.button("That's one machine", on_click=lambda s=item.shared: same_machine(s)) \
+                            .props("flat dense no-caps")
                     if writer and item.mac:
                         ui.button("Name and trust", on_click=lambda m=item.mac: _open_trust(m)) \
                             .props("flat dense no-caps")

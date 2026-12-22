@@ -8,13 +8,14 @@ import ipaddress
 from nicegui import run, ui
 
 from app.database.db import get_session
+from app.pages.address_cards import get_address_dialog
 from app.models.ip_address import AssignmentType, IPStatus
 from app.models.tag import Tag, network_tags
 from app.pages.components import bar, tag_chip, view_toggle
 from app.pages.subnet_grid import render_subnet_grid
 from app.services.ip_service import create_ip, delete_ip, get_ip_by_address, get_ips_for_network
-from app.services.network_service import get_network_by_id, get_network_utilization, update_network
-from app.services.permissions import admin_only
+from app.services.network_service import get_all_networks, get_network_by_id, get_network_utilization, update_network
+from app.services.permissions import admin_only, can_write
 from app.services.scanner import resolve_hostname
 from app.utils.validators import is_valid_mac
 
@@ -38,6 +39,7 @@ def render_detail_panel(network_id: int, run_scan, confirm_delete):
         all_tags = session.query(Tag).order_by(Tag.name).all()
         current_tag_ids = {t.id for t in network.tags}
         net_id, cidr = network.id, network.cidr
+        choices = [(n.id, f"{n.name} ({n.cidr})") for n in get_all_networks(session)]
 
         with ui.column().classes("w-full gap-4"):
             with ui.card().classes("w-full"):
@@ -48,6 +50,10 @@ def render_detail_panel(network_id: int, run_scan, confirm_delete):
                         if network.vlan_id:
                             ui.badge(f"VLAN {network.vlan_id}").props("color=blue outline")
                     with ui.row().classes("gap-1"):
+                        if can_write():
+                            ui.button("Get an address", icon="add_location_alt",
+                                      on_click=lambda: get_address_dialog(choices, net_id)) \
+                                .props("flat dense no-caps")
                         ui.button("Scan", icon="radar", on_click=lambda: run_scan(net_id)) \
                             .props("flat dense no-caps")
                         ui.button("Delete", icon="delete", on_click=lambda: confirm_delete(network)) \

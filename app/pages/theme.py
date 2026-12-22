@@ -128,6 +128,16 @@ html[data-theme=dark] .theme-dark {{ background:rgb(var(--brand)) !important; co
 .attention-badge {{ justify-self:start; font-size:.75rem; font-weight:600; padding:.1rem .6rem;
   border:1px solid currentColor; border-radius:999px; white-space:nowrap; }}
 @media (max-width:700px) {{ .attention-row {{ grid-template-columns:minmax(0,1fr); gap:.35rem; }} }}
+.address-grid {{ display:grid; grid-template-columns:minmax(0,1fr) 22rem; gap:1rem; width:100%; align-items:start; }}
+@media (max-width:1100px) {{ .address-grid {{ grid-template-columns:minmax(0,1fr); }} }}
+.day-strip {{ display:flex; gap:3px; width:100%; }}
+.day-cell {{ flex:1; height:2.25rem; border-radius:4px; background:rgb(var(--line)); }}
+.day-seen {{ background:rgb(var(--ok)); }}
+.day-down {{ background:rgb(var(--bad)); }}
+.service-row {{ display:grid; grid-template-columns:minmax(6rem,1fr) minmax(0,2fr) auto 7rem; gap:.75rem;
+  width:100%; align-items:center; padding:.4rem 0; border-top:1px solid rgb(var(--line)); }}
+.service-row a {{ overflow-wrap:anywhere; }}
+@media (max-width:700px) {{ .service-row {{ grid-template-columns:minmax(0,1fr) auto; }} }}
 .data-table {{ width:100%; border-collapse:collapse; font-size:.875rem; text-align:left; }}
 .data-table th {{ padding:.5rem; font-size:.75rem; font-weight:600; color:rgb(var(--muted));
   border-bottom:1px solid rgb(var(--line)); white-space:nowrap; text-align:left; }}
