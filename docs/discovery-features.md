@@ -234,6 +234,7 @@ See [DHCP Lease Viewer](dhcp-leases) for full documentation.
 - Configurable intervals: 15min, 30min, 1h, 2h, 6h, 12h, 24h
 - View active schedules with next run time
 - Remove scheduled jobs
+- Schedules are saved in the database and restart with the app; a scan that fell due while it was down runs a minute after startup
 - Uses APScheduler background scheduler
 
 **How it works:**

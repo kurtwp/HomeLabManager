@@ -15,14 +15,13 @@ def start_job(status, key: str, label: str, work) -> None:
     status.refresh(key)
 
 
-def job_status(keys: list[str], on_done=None, reload_button: bool = False):
+def job_status(keys: list[str], on_done=None):
     """Status lines for these jobs. Returns the refreshable to pass to ``start_job``.
 
-    ``on_done`` runs when a job this page saw running finishes. ``reload_button``
-    offers a reload instead, for pages where a reload could lose typed text.
+    ``on_done`` runs when a job this page saw running finishes.
     """
     running: set[str] = {k for k in keys if (job := jobs.get(k)) and job.state == "running"}
-    finished_here: set[str] = set()
+    opened: set[str] = set()  # jobs whose list of changes is showing
 
     @ui.refreshable
     def status():
@@ -39,8 +38,9 @@ def job_status(keys: list[str], on_done=None, reload_button: bool = False):
                     ok = job.state == "done"
                     ui.icon("check_circle" if ok else "error").classes(f"text-xl {'text-green' if ok else 'text-red'}")
                     ui.label(job.message).classes("flex-1")
-                    if reload_button and key in finished_here:
-                        ui.button("Show changes", on_click=ui.navigate.reload).props("flat dense no-caps")
+                    if job.changes:
+                        ui.button("Hide changes" if key in opened else "Show changes",
+                                  on_click=lambda k=key: toggle(k)).props("flat dense no-caps")
                     if can_write():
                         ui.button(icon="close", on_click=lambda k=key: dismiss(k)) \
                             .props('flat round dense aria-label="Dismiss"')
@@ -48,6 +48,12 @@ def job_status(keys: list[str], on_done=None, reload_button: bool = False):
                     ui.label(line).classes("text-xs text-orange")
                 if len(job.details) > 5:
                     ui.label(f"...and {len(job.details) - 5} more").classes("text-xs text-gray-500")
+                if job.changes and key in opened:
+                    _changes(job.changes)
+
+    def toggle(key):
+        opened.symmetric_difference_update({key})
+        status.refresh()
 
     def dismiss(key):
         jobs.dismiss(key)
@@ -60,7 +66,6 @@ def job_status(keys: list[str], on_done=None, reload_button: bool = False):
         running.clear()
         running.update(now)
         if ended or started:
-            finished_here.update(ended)
             status.refresh()
             if ended and on_done:
                 on_done()
@@ -74,3 +79,16 @@ def job_status(keys: list[str], on_done=None, reload_button: bool = False):
     ui.timer(1.0, poll)
 
     return SimpleNamespace(refresh=refresh)
+
+
+def _changes(changes: list[dict]) -> None:
+    with ui.element("div").classes("w-full overflow-auto max-h-80"):
+        with ui.element("table").classes("data-table"):
+            for change in changes:
+                with ui.element("tr"):
+                    with ui.element("td"):
+                        ui.link(change["address"], f"/ips/{change['ip_id']}").classes("font-mono")
+                    with ui.element("td"):
+                        ui.label(change["what"])
+    ui.button("Reload page to update the tables", icon="refresh", on_click=ui.navigate.reload) \
+        .props("flat dense no-caps")

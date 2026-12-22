@@ -270,3 +270,23 @@ def test_alerts_follow_a_saved_scan(db_session, lan, alerts):
     record(db_session, lan, 150, assignment_type=AssignmentType.DHCP, last_seen=datetime(2020, 1, 1))
     scanner.scan_network(db_session, lan.id)
     assert alerts == ["ip_active", "ip_inactive", "scan_complete"]
+
+
+def test_scan_saves_what_it_changed(db_session, lan, monkeypatch):
+    record(db_session, lan, 150, assignment_type=AssignmentType.DHCP, last_seen=datetime(2020, 1, 1))
+    record(db_session, lan, 151, status=IPStatus.INACTIVE, hostname="printer")
+    record(db_session, lan, 152, mac_address=MAC_A, source="nmap_scan",
+           assignment_type=AssignmentType.DHCP, hostname="tv")
+    monkeypatch.setattr(scanner, "discover_hosts",
+                        lambda cidr: {"10.0.0.30": None, "10.0.0.151": None, "10.0.0.152": MAC_B})
+    monkeypatch.setattr(scanner, "resolve_hostname",
+                        lambda address: "new-box" if address == "10.0.0.30" else None)
+    result = scanner.scan_network(db_session, lan.id)
+    changes = {c["address"]: c["what"] for c in scanner.scan_changes(result)}
+    assert changes == {
+        "10.0.0.30": "New address: new-box",
+        "10.0.0.150": "Marked inactive",
+        "10.0.0.151": "Back online: printer",
+        "10.0.0.152": f"MAC changed from {MAC_A} to {MAC_B}",
+    }
+    assert all(c["ip_id"] for c in scanner.scan_changes(result))

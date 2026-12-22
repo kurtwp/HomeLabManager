@@ -23,6 +23,7 @@ class Job:
     state: str = "running"  # running, done, failed
     message: str = ""
     details: list[str] = field(default_factory=list)
+    changes: list[dict] = field(default_factory=list)  # {"ip_id", "address", "what"}
     finished_at: float = 0.0
     thread: threading.Thread | None = None
 
@@ -54,7 +55,7 @@ def get(key: str) -> Job | None:
 def start(key: str, label: str, work) -> bool:
     """Run ``work()`` in the background. False if this job is already running.
 
-    ``work`` returns a message, or (message, list of detail lines).
+    ``work`` returns a message, (message, detail lines) or (message, detail lines, changes).
     """
     with _lock:
         if key in _jobs and _jobs[key].state == "running":
@@ -64,7 +65,8 @@ def start(key: str, label: str, work) -> bool:
     def run():
         try:
             result = work()
-            message, details = result if isinstance(result, tuple) else (result, [])
+            message, details, *changes = result if isinstance(result, tuple) else (result, [])
+            job.changes = changes[0] if changes else []
             state = "done"
         except Exception as error:
             logger.exception("%s failed", label)

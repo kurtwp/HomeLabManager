@@ -335,7 +335,11 @@ def _row(r: dict, confirm_delete_ip):
             else:
                 ui.label("—")
         with ui.element("td").classes("text-gray-500"):
-            ui.label(r["notes"] or "—")
+            if r["notes"]:
+                ui.markdown(r["notes"], extras=["break-on-newline", "tables", "fenced-code-blocks"]) \
+                    .classes("cell-notes")
+            else:
+                ui.label("—")
         with ui.element("td").classes("whitespace-nowrap"):
             ui.button(icon="edit", on_click=lambda i=r["id"]: ui.navigate.to(f"/ips/{i}")) \
                 .props('flat round dense aria-label="Edit"')

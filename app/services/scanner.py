@@ -1,6 +1,7 @@
 """Network scanning service using nmap for host discovery."""
 
 import ipaddress
+import json
 import logging
 import re
 import socket
@@ -20,6 +21,11 @@ from app.models.changelog import EntityType, ActionType
 from app.services.changelog_service import log_change
 from app.services.drift_service import follows_network, record_observations
 from app.services.jobs import one_at_a_time
+
+
+def scan_changes(log: ScanLog) -> list[dict]:
+    """What a scan did, as {"ip_id", "address", "what"} in address order."""
+    return json.loads(log.details)["changes"] if log.details else []
 
 
 def resolve_hostname(ip: str) -> str | None:
@@ -131,6 +137,11 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
 
     hosts_added = 0
     hosts_removed = 0
+    changes = []
+
+    def changed(record: IPAddress, what: str) -> None:
+        changes.append({"ip_id": record.id, "address": record.address, "what": what})
+
     events = []  # sent once the scan is saved, so a failed scan alerts nobody
 
     # Add newly discovered hosts
@@ -160,6 +171,7 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
                 comment="Auto-discovered during network scan",
             )
             hosts_added += 1
+            changed(new_ip, f"New address: {hostname}" if hostname else "New address")
 
             events.append(("ip_active", {
                 "address": host_addr,
@@ -170,13 +182,18 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
         else:
             ip_entry = next(ip for ip in existing_ips if ip.address == host_addr)
             ip_entry.last_seen = datetime.now(timezone.utc)
+            if ip_entry.status == IPStatus.INACTIVE:
+                changed(ip_entry, f"Back online: {ip_entry.hostname}" if ip_entry.hostname else "Back online")
             ip_entry.status = IPStatus.ACTIVE
             # Update hostname if it wasn't set
-            if not ip_entry.hostname:
+            if not ip_entry.hostname and names[host_addr]:
                 ip_entry.hostname = names[host_addr]
+                changed(ip_entry, f"Name found: {ip_entry.hostname}")
             # A lease can pass to another device; a MAC on a record you fixed stays
             mac = discovered[host_addr]
             if mac and (not ip_entry.mac_address or follows_network(ip_entry)):
+                if ip_entry.mac_address and ip_entry.mac_address != mac:
+                    changed(ip_entry, f"MAC changed from {ip_entry.mac_address} to {mac}")
                 ip_entry.mac_address = mac
 
     # Mark IPs not found as inactive — but only if they haven't been seen recently
@@ -198,6 +215,7 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
                     continue
                 ip_entry.status = IPStatus.INACTIVE
                 hosts_removed += 1
+                changed(ip_entry, "Marked inactive")
 
                 events.append(("ip_inactive", {
                     "address": ip_entry.address,
@@ -208,6 +226,8 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
     scan_log.hosts_found = len(discovered_hosts)
     scan_log.hosts_added = hosts_added
     scan_log.hosts_removed = hosts_removed
+    changes.sort(key=lambda c: ipaddress.ip_address(c["address"]))
+    scan_log.details = json.dumps({"changes": changes})
     scan_log.duration_seconds = round(end_time - start_time, 2)
     scan_log.completed_at = datetime.now(timezone.utc)
 

@@ -9,9 +9,13 @@ def tag_chip(tag):
         .style(f"background:{tag.color}20; color:{tag.color}; border:1px solid {tag.color}60")
 
 
+def bar_colour(percent: float) -> str:
+    return "bg-bad" if percent >= 85 else "bg-warn" if percent >= 60 else "bg-brand"
+
+
 def bar(percent: float, label: str):
     """A utilization bar that turns amber, then red, as a range fills up."""
-    colour = "bg-bad" if percent >= 85 else "bg-warn" if percent >= 60 else "bg-brand"
+    colour = bar_colour(percent)
     with ui.element("div").classes("usage-bar") \
             .props(f'role=progressbar aria-valuenow={percent} aria-valuemin=0 aria-valuemax=100') as track:
         ui.element("div").classes(f"h-full {colour}").style(f"width:{min(percent, 100)}%")

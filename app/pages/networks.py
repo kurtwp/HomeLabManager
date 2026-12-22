@@ -11,7 +11,7 @@ from app.services.network_service import (
     delete_network,
     get_network_utilization,
 )
-from app.services.scanner import scan_network
+from app.services.scanner import scan_changes, scan_network
 from app.pages.job_status import job_status, start_job
 from app.database.db import get_session as session_scope
 from app.utils.validators import is_valid_cidr, is_valid_vlan_id
@@ -46,7 +46,9 @@ def render_networks(selected_id: int | None = None):
             first = get_all_networks(session)
             selected_id = first[0].id if first else None
 
-        status = job_status([f"scan:{n.id}" for n in get_all_networks(session)], reload_button=True)
+        # The list on the left is safe to redraw; the detail panel may hold unsaved text
+        status = job_status([f"scan:{n.id}" for n in get_all_networks(session)],
+                            on_done=lambda: (session.rollback(), session.expire_all(), refresh_networks()))
 
         with ui.element("div").classes("split"):
             with ui.column().classes("w-full gap-2 min-w-0"):
@@ -107,8 +109,9 @@ def render_networks(selected_id: int | None = None):
             def work():
                 with session_scope() as s:
                     result = scan_network(s, network_id)
-                    return (f"Scan of {name} complete: {result.hosts_found} hosts found, "
-                            f"{result.hosts_added} added, {result.hosts_removed} marked inactive")
+                    message = (f"Scan of {name} complete: {result.hosts_found} hosts found, "
+                               f"{result.hosts_added} added, {result.hosts_removed} marked inactive")
+                    return message, [], scan_changes(result)
 
             start_job(status, f"scan:{network_id}", f"Scanning {name}", work)
 

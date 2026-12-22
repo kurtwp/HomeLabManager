@@ -114,6 +114,15 @@ html[data-theme=dark] .theme-dark {{ background:rgb(var(--brand)) !important; co
 .subnet-card[aria-current=page] {{ border-color:rgb(var(--brand)); background:rgb(var(--brand) / .12); }}
 .usage-bar {{ width:100%; height:.5rem; border-radius:999px; overflow:hidden; background:rgb(var(--raised));
   border:1px solid rgb(var(--line)); }}
+.bg-brand {{ background-color:rgb(var(--brand)); }}
+.bg-warn {{ background-color:rgb(var(--warn)); }}
+.bg-bad {{ background-color:rgb(var(--bad)); }}
+.cell-notes {{ min-width:12rem; max-width:22rem; max-height:4.6em; overflow:hidden; line-height:1.5; }}
+.cell-notes * {{ margin:0; font-size:inherit; line-height:inherit; font-weight:inherit; }}
+.cell-notes strong, .cell-notes h1, .cell-notes h2, .cell-notes h3 {{ font-weight:600; }}
+.cell-notes ul, .cell-notes ol {{ padding-left:1.1rem; }}
+.cell-notes ul {{ list-style:disc; }}
+.cell-notes ol {{ list-style:decimal; }}
 .data-table {{ width:100%; border-collapse:collapse; font-size:.875rem; text-align:left; }}
 .data-table th {{ padding:.5rem; font-size:.75rem; font-weight:600; color:rgb(var(--muted));
   border-bottom:1px solid rgb(var(--line)); white-space:nowrap; text-align:left; }}
