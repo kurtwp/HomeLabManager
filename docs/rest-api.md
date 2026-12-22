@@ -33,7 +33,17 @@ Generate a strong key:
 python3 -c "import secrets; print(secrets.token_hex(24))"
 ```
 
-If `API_KEY` is empty or missing, all API requests return **503 Service Unavailable**.
+### Read-only key
+
+To give a dashboard or script access without letting it change anything, set a second, different key:
+
+```bash
+API_READ_ONLY_KEY=another_secret_key_here
+```
+
+It works on every `GET` request and gets **403 Forbidden** on `POST`, `PUT` and `DELETE`. It can read everything the API returns, including the text of notes and documentation articles, so don't share it with anyone who shouldn't see those. Leave it unset if you don't need it.
+
+Restart the app after changing either key. If neither key is set, all API requests return **503 Service Unavailable**. If both are set to the same value, that key has full access.
 
 ---
 
@@ -49,7 +59,8 @@ X-API-KEY: your_secret_key_here
 |--------|---------|
 | 200 | Success |
 | 401 | Missing or invalid API key |
-| 503 | `API_KEY` not configured in `.env` |
+| 403 | The read-only key tried to change something |
+| 503 | No API key configured in `.env` |
 
 ---
 
@@ -387,6 +398,8 @@ curl -H "X-API-KEY: $API_KEY" "$BASE/search?q=ubiquiti"
 
 ### Home Assistant
 
+A sensor only reads, so give it the read-only key.
+
 ```yaml
 # configuration.yaml
 rest:
@@ -475,6 +488,7 @@ Alternatively, the interactive **Swagger UI** at `/api/docs` lets you test every
 |---------|----------|
 | **503 Service Unavailable** | Set `API_KEY` in your `.env` and restart |
 | **401 Unauthorized** | Check the `X-API-KEY` header matches your `.env` value |
+| **403 Forbidden** | You're using the read-only key for a request that changes something |
 | **404 Not Found** | Verify the resource ID exists. Use `/api/docs` to browse all endpoints |
 | **Empty arrays in response** | The resource may not have data yet — create some via the web UI first |
 | **Connection refused** | Ensure the app is running on the expected port |

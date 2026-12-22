@@ -23,3 +23,5 @@ UNIFI_CLOUD_API_KEY = os.getenv("UNIFI_CLOUD_API_KEY", "")
 
 # REST API
 API_KEY = os.getenv("API_KEY", "")
+# Optional second key that can read but not change anything
+API_READ_ONLY_KEY = os.getenv("API_READ_ONLY_KEY", "")
