@@ -1,6 +1,6 @@
 # Discovery Features
 
-The **Discovery** group in the side menu provides the network scanning and device discovery tools available in the Home Lab Manager.
+The **Discovery** section in the side menu provides the network scanning and device discovery tools available in the Home Lab Manager.
 
 > **Which scans feed Records vs. network?** Only the **Scan** button on a network, **Scan now** on the home page, scheduled scans and UniFi syncs. The Nmap Scanner and Ping Scan pages save addresses, but the Records vs. network page and the home page do not compare what they saw with your records.
 

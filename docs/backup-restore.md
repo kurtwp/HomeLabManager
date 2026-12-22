@@ -4,7 +4,7 @@ The **Backup & Restore** feature provides one-click database backups and the abi
 
 ## Accessing Backup & Restore
 
-Open **Admin → Backup & Restore** in the side menu, or navigate to `/backup`.
+Open **Admin** in the side menu, then the **Backup & Restore** tab, or navigate to `/backup`.
 
 ## Creating a Backup
 

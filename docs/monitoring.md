@@ -2,7 +2,7 @@
 
 The **Monitoring** pages provide continuous monitoring of your infrastructure — checking host availability, service ports, and firmware versions. All monitors share the same underlying engine with configurable intervals, retries, notifications, and historical graphing.
 
-Open **Monitoring** in the side menu. The Firmware Tracker is under **Devices**. A badge in the header shows how many monitored hosts are down.
+Open **Monitoring** in the side menu. Its pages are tabs along the top; the Firmware Tracker is a tab under **Devices**. A badge in the header shows how many monitored hosts are down.
 
 ## Menu Items
 

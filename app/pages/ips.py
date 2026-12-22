@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from nicegui import ui
+from nicegui import run, ui
 
 from app.database.db import get_session as get_fresh_session, get_session_direct as get_session
 from app.models.ip_address import IPAddress, AssignmentType, IPStatus
@@ -18,6 +18,7 @@ from app.services import address_service as addresses
 from app.services.drift_service import normalize_mac
 from app.services.permissions import admin_only, can_write
 from app.services.wol_service import send_wol
+from app.pages.components import delete_all_menu
 
 
 def render_ips():
@@ -27,9 +28,8 @@ def render_ips():
     session = get_session()
 
     from app.services.unifi_service import fetch_dhcp_leases_or_none
-    live_leases = fetch_dhcp_leases_or_none()
-    live_available = live_leases is not None
-    live_ips = {l["ip"] for l in live_leases} if live_leases else set()
+    live_ips: set[str] | None = None  # unknown until UniFi answers
+    live_marks = []  # (badge, address) for each active address on screen
 
     with ui.column().classes("page-container w-full"):
         with ui.row().classes("w-full items-center justify-between"):
@@ -38,20 +38,11 @@ def render_ips():
                 ui.button("Add IP", on_click=lambda: add_dialog.open()).props(
                     "color=primary icon=add"
                 )
-                ui.button("Delete All", on_click=lambda: confirm_delete_all()).props(
-                    "color=red icon=delete_sweep outline"
-                )
+                delete_all_menu("Delete all IP addresses…", lambda: confirm_delete_all())
 
         ui.separator().classes("my-4")
 
-        if live_available:
-            ui.label(
-                f"Live status from UniFi: {len(live_ips)} client(s) currently on the network."
-            ).classes("text-xs text-gray-500 mb-2")
-        else:
-            ui.label(
-                "UniFi controller unavailable — live/stale status hidden."
-            ).classes("text-xs text-orange mb-2")
+        live_status = ui.label("Checking who is on the network...").classes("text-xs text-gray-500 mb-2")
 
         # Filter controls
         networks = get_all_networks(session)
@@ -85,6 +76,7 @@ def render_ips():
 
         def refresh_ips():
             ip_container.clear()
+            live_marks.clear()
             with ip_container:
                 query = session.query(IPAddress)
                 if network_filter.value and network_filter.value != 0:
@@ -130,11 +122,8 @@ def render_ips():
                                         f'color={source_colors.get(ip.source, "gray")} outline'
                                     ).classes("text-xs")
                                 # Live/stale indicator for active IPs
-                                if live_available and ip.status == IPStatus.ACTIVE:
-                                    if ip.address in live_ips:
-                                        ui.badge("LIVE").props("color=green outline").classes("text-xs")
-                                    else:
-                                        ui.badge("STALE").props("color=orange outline").classes("text-xs")
+                                if ip.status == IPStatus.ACTIVE:
+                                    live_marks.append((ui.badge("").classes("text-xs"), ip.address))
                                 for tag in ip.tags:
                                     ui.html(
                                         f'<span style="font-size:0.65rem; padding:1px 8px; '
@@ -154,6 +143,7 @@ def render_ips():
                                     icon="delete",
                                     on_click=lambda i=ip: confirm_delete_ip(i),
                                 ).props("flat round size=sm color=red")
+            show_live()
 
         def confirm_delete_ip(ip):
             with ui.dialog() as dlg, ui.card():
@@ -192,7 +182,27 @@ def render_ips():
             refresh_ips()
             ui.notify(f"Deleted {count} IP addresses", type="warning")
 
+        def show_live():
+            for badge, address in live_marks:
+                badge.visible = live_ips is not None
+                if badge.visible:
+                    live = address in live_ips
+                    badge.set_text("LIVE" if live else "STALE")
+                    badge.props(f'color={"green" if live else "orange"} outline')
+
+        async def check_live():
+            nonlocal live_ips
+            leases = await run.io_bound(fetch_dhcp_leases_or_none)
+            if leases is None:
+                live_status.set_text("UniFi controller unavailable — live/stale status hidden.")
+                live_status.classes(replace="text-xs text-orange mb-2")
+                return
+            live_ips = {l["ip"] for l in leases}
+            live_status.set_text(f"Live status from UniFi: {len(live_ips)} client(s) currently on the network.")
+            show_live()
+
         refresh_ips()
+        ui.timer(0, check_live, once=True)
 
     # Add IP dialog
     with ui.dialog() as add_dialog, ui.card().classes("w-96"):

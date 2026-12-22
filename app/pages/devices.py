@@ -16,7 +16,7 @@ from app.services.device_service import (
 )
 from app.utils.validators import is_valid_mac
 from app.utils.formatters import format_mac
-from app.pages.components import tag_chip, view_toggle
+from app.pages.components import delete_all_menu, tag_chip, view_toggle
 from app.pages.layout import page_layout
 
 
@@ -56,9 +56,7 @@ def render_devices(category: str = ""):
                 ui.button("Add Device", on_click=lambda: add_dialog.open()).props(
                     "color=primary icon=add"
                 )
-                ui.button("Delete All", on_click=lambda: confirm_delete_all_devices()).props(
-                    "color=red icon=delete_sweep outline"
-                )
+                delete_all_menu("Delete all devices…", lambda: confirm_delete_all_devices())
 
         ui.separator().classes("my-4")
 

@@ -8,7 +8,7 @@ This feature is for **visibility only** — it does not block or prevent unknown
 
 ## Accessing the MAC Watchlist
 
-Open **Devices → MAC Watchlist** in the side menu, or navigate to `/mac-watchlist`.
+Open **Devices** in the side menu, then the **MAC Watchlist** tab, or navigate to `/mac-watchlist`.
 
 ## How It Works
 

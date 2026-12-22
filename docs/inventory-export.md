@@ -4,7 +4,7 @@ Generate Ansible or Terraform inventory files from your device and IP data — n
 
 ## Accessing Inventory Export
 
-Open **Data → Inventory Export** in the side menu, or navigate to `/inventory-export`.
+Open **Data** in the side menu, then the **Inventory Export** tab, or navigate to `/inventory-export`.
 
 ## Formats Supported
 

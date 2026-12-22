@@ -4,7 +4,7 @@ The **History** tab is the change log for networks, IP addresses and devices. No
 
 ## Accessing the History Tab
 
-Open **Data → History** in the side menu, or navigate to `/history`.
+Open **Data** in the side menu, then the **History** tab, or navigate to `/history`.
 
 ## Changelog View
 

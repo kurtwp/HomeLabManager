@@ -14,6 +14,7 @@ from app.services.pstn_service import (
     get_numbers_by_range,
 )
 from app.pages.layout import page_layout
+from app.pages.components import delete_all_menu
 
 
 def render_ranges():
@@ -29,9 +30,7 @@ def render_ranges():
                 ui.button("Add Range", icon="add", on_click=lambda: add_dialog.open()).props(
                     "color=primary"
                 )
-                ui.button("Delete All", icon="delete_sweep", on_click=lambda: _confirm_delete_all_ranges()).props(
-                    "color=red outline"
-                )
+                delete_all_menu("Delete all ranges…", lambda: _confirm_delete_all_ranges())
 
         ui.separator().classes("my-4")
 

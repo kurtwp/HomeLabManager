@@ -4,7 +4,7 @@ The **Notifications** feature sends alerts through multiple channels when import
 
 ## Accessing Notifications Settings
 
-Open **Admin → Notifications** in the side menu, or navigate to `/notifications`.
+Open **Admin** in the side menu, then the **Notifications** tab, or navigate to `/notifications`.
 
 ## Supported Channels
 

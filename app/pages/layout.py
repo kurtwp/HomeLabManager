@@ -97,6 +97,31 @@ def active_path(path: str) -> str:
     return max(matches, key=len, default="/" if path == "/" else "")
 
 
+def _section(path: str, admin: bool) -> list:
+    """The pages of the section this path belongs to."""
+    active = active_path(path)
+    for _, _, items in visible_navigation(admin):
+        if any(item[0] == active for item in items):
+            return items
+    return []
+
+
+def menu_entries(path: str, admin: bool) -> list[tuple[str, str, str, bool]]:
+    """(label, icon, path, is current) for the side menu: one line per section."""
+    active = active_path(path)
+    entries = [(DASHBOARD[2], DASHBOARD[1], DASHBOARD[0], active == DASHBOARD[0])]
+    for group, icon, items in visible_navigation(admin):
+        current = any(item[0] == active for item in items)
+        entries.append((group, icon, items[0][0], current))
+    return entries
+
+
+def section_tabs(path: str, admin: bool) -> list[tuple[str, str, str]]:
+    """(path, icon, label) of the tabs above a page; none if it has no siblings."""
+    items = _section(path, admin)
+    return items if len(items) > 1 else []
+
+
 def _current_path() -> str:
     try:
         return context.client.request.url.path
@@ -104,12 +129,13 @@ def _current_path() -> str:
         return ""
 
 
-def _nav_link(path: str, icon: str, label: str, active: str):
+def _nav_link(path: str, icon: str, label: str, current: str = ""):
+    """A menu line or tab. ``current`` is its aria-current value, if it is the one."""
     with ui.link(target=path).classes("nav-item") as link:
         ui.icon(icon).classes("text-lg")
         ui.label(label)
-    if path == active:
-        link.props("aria-current=page")
+    if current:
+        link.props(f"aria-current={current}")
 
 
 def _device_type_links():
@@ -123,23 +149,30 @@ def _device_type_links():
     if untyped:
         entries.append(("unclassified", f"Unclassified ({untyped})"))
     for category, label in entries:
-        with ui.link(target=f"/devices?category={category}").classes("nav-item pl-10"):
+        with ui.link(target=f"/devices?category={category}").classes("nav-item nav-sub"):
             ui.label(label)
 
 
 def _drawer(admin: bool):
-    active = active_path(_current_path())
-    with ui.left_drawer(value=None, bordered=True).props("width=250 breakpoint=1000") \
+    path = _current_path()
+    with ui.left_drawer(value=None, bordered=True).props("width=220 breakpoint=1000") \
             .classes("p-2 gap-1") as drawer:
-        _nav_link(*DASHBOARD, active)
-        for group, group_icon, items in visible_navigation(admin):
-            is_open = any(item[0] == active for item in items)
-            with ui.expansion(group, icon=group_icon, value=is_open).props("dense").classes("w-full nav-group"):
-                for item in items:
-                    _nav_link(*item, active)
-                    if item[0] == "/devices":
-                        _device_type_links()
+        for label, icon, target, current in menu_entries(path, admin):
+            _nav_link(target, icon, label, "true" if current else "")
+            if target == "/devices" and current:
+                _device_type_links()
     return drawer
+
+
+def _tabs(admin: bool):
+    path = _current_path()
+    pages = section_tabs(path, admin)
+    if not pages:
+        return
+    active = active_path(path)
+    with ui.element("nav").classes("section-tabs").props('aria-label="Pages in this section"'):
+        for target, icon, label in pages:
+            _nav_link(target, icon, label, "page" if target == active else "")
 
 
 def _search_results(query: str) -> list[tuple[str, str, str]]:
@@ -246,3 +279,5 @@ def page_layout(title: str = "Home Lab Manager"):
             ui.button(icon="logout", color=None, on_click=do_logout) \
                 .props('flat round dense aria-label="Log out"') \
                 .tooltip(f"Logout ({app.storage.user.get('username', '')})")
+
+    _tabs(can_write())

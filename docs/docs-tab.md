@@ -4,7 +4,7 @@ The **Docs** tab is an internal knowledge base for your home lab. Write and orga
 
 ## Accessing the Docs Tab
 
-Open **Notes & Docs → Docs** in the side menu, or navigate to `/docs`.
+Open **Notes & Docs** in the side menu, then the **Docs** tab, or navigate to `/docs`.
 
 ## Layout
 

@@ -4,7 +4,7 @@ The **Devices** tab lets you manage all physical and virtual devices in your hom
 
 ## Accessing the Devices Tab
 
-Open **Devices** in the side menu. It contains:
+Open **Devices** in the side menu. The section has:
 
 - **All Devices** — full device list (`/devices`)
 - **Per-type shortcuts** — listed under All Devices for each device type that has at least one device, with a count (e.g. "Switch (3)")
@@ -34,7 +34,7 @@ Four filters are available above the list:
 | Status | Show only Online or Offline devices |
 | Tag | Show only devices with a specific tag |
 
-URL-based category filtering is also supported. The per-type shortcuts in the side menu pre-filter the list (e.g. `/devices?category=type_5`).
+URL-based category filtering is also supported. The per-type shortcuts under **Devices** in the side menu pre-filter the list (e.g. `/devices?category=type_5`).
 
 ### Adding a Device
 
@@ -53,7 +53,7 @@ Click **Add Device** to open the creation dialog:
 ### Deleting Devices
 
 - **Individual** — click the red trash icon on any device card or table row (with confirmation)
-- **Bulk** — the "Delete All" button removes every device (with confirmation warning)
+- **Bulk** — the **⋮** button beside **Add Device** has **Delete all devices…**, which removes every device after a confirmation
 
 When a device is deleted, its notes are archived with the original device name for future reference. Archived notes don't appear on other devices but remain searchable.
 

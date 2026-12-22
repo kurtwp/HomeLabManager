@@ -4,7 +4,7 @@ The **Telephony** tab is a full PSTN number management system for tracking phone
 
 ## Menu Structure
 
-The Telephony group contains:
+The Telephony section has these tabs:
 
 | Menu Item | Route | Purpose |
 |-----------|-------|---------|
@@ -85,7 +85,7 @@ Five filters available on the numbers page:
 - **Add** — create a new number with full details
 - **Edit** — inline edit button on each row
 - **Delete** — remove individual numbers
-- **Delete All** — bulk remove (with confirmation)
+- **Delete all** — bulk remove, behind the **⋮** button (with confirmation)
 
 ## Customers
 
