@@ -18,6 +18,7 @@ from app.models.device import Device, DeviceType
 from app.models.changelog import EntityType, ActionType
 from app.services.changelog_service import log_change
 from app.services.drift_service import AUTOMATIC_SOURCES, follows_network, record_observations
+from app.services.jobs import one_at_a_time
 
 
 # --- HTTP Client Helpers ---
@@ -135,6 +136,7 @@ def fetch_networks_from_unifi() -> list[dict]:
 
 # --- Sync Operations ---
 
+@one_at_a_time
 def sync_networks(session: Session) -> dict:
     """
     Pull networks/VLANs from UniFi and create/update local records.
@@ -278,6 +280,7 @@ def sync_networks(session: Session) -> dict:
     return {"created": created, "updated": updated, "skipped": skipped, "errors": errors}
 
 
+@one_at_a_time
 def sync_devices(session: Session) -> dict:
     """
     Pull network devices from UniFi and create/update local device records.
@@ -450,6 +453,7 @@ def sync_devices(session: Session) -> dict:
     return {"created": created, "updated": updated, "errors": errors}
 
 
+@one_at_a_time
 def sync_clients(session: Session) -> dict:
     """
     Pull active clients from UniFi and create/update IP address records.

@@ -1,6 +1,6 @@
 """Domain Tracker page — monitor domain registration expiry dates."""
 
-from nicegui import ui
+from nicegui import run, ui
 
 from app.database.db import get_session_direct as get_session
 from app.services.domain_service import (
@@ -12,6 +12,8 @@ from app.services.domain_service import (
     whois_lookup,
 )
 from app.pages.layout import page_layout
+from app.pages.job_status import job_status, start_job
+from app.database.db import get_session as session_scope
 from app.services.permissions import admin_only
 
 
@@ -38,18 +40,22 @@ def render_domain_tracker():
 
         ui.separator()
 
+        status = job_status(["domains"], on_done=lambda: reload_list())
+
         domains_container = ui.column().classes("w-full mt-4 gap-3")
+
+        def check_all_task():
+            result = refresh_all_domains()
+            return (f"Checked {result['checked']}: {result['expiring']} expiring, "
+                    f"{result['expired']} expired, {result['errors']} errors")
+
+        def reload_list():
+            session.rollback()  # read what the check wrote
+            refresh_list()
 
         @admin_only
         def do_check_all():
-            ui.notify("Checking all domains...", type="info")
-            result = refresh_all_domains()
-            ui.notify(
-                f"Checked {result['checked']}: {result['expiring']} expiring, "
-                f"{result['expired']} expired, {result['errors']} errors",
-                type="positive" if result["expired"] == 0 else "warning",
-            )
-            refresh_list()
+            start_job(status, "domains", "Checking all domains", check_all_task)
 
         def refresh_list():
             domains_container.clear()
@@ -142,8 +148,13 @@ def render_domain_tracker():
                             ui.label(f"Error: {entry.last_error}").classes("text-xs text-red mt-1")
 
         @admin_only
-        def do_refresh_one(domain_id):
-            result = refresh_domain(session, domain_id)
+        async def do_refresh_one(domain_id):
+            def check():
+                with session_scope() as s:
+                    return refresh_domain(s, domain_id)
+
+            result = await run.io_bound(check)
+            session.rollback()
             if result["success"]:
                 ui.notify(f"Domain OK — {result['days_remaining']} days remaining", type="positive")
             else:

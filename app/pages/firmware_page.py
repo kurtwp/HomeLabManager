@@ -14,6 +14,7 @@ from app.services.unifi_service import is_configured
 from app.services import site_manager_service
 from app.database.db import get_session_direct as get_session
 from app.pages.layout import page_layout
+from app.pages.job_status import job_status, start_job
 from app.services.permissions import admin_only
 
 
@@ -24,7 +25,6 @@ def render_firmware():
     with ui.column().classes("page-container w-full"):
         with ui.row().classes("w-full items-center justify-between"):
             ui.label("Firmware Tracker").classes("text-3xl font-bold")
-            spinner = ui.spinner(size="md").classes("hidden")
             check_btn = ui.button(
                 "Check for Updates", icon="refresh",
                 on_click=lambda: run_firmware_check(),
@@ -44,52 +44,31 @@ def render_firmware():
                 ).classes("text-orange")
             return
 
-        # Results container
-        check_result = ui.label("").classes("text-sm text-gray-500 mt-2")
+        status = job_status(["firmware"], on_done=lambda: checked())
 
         # Controller/application updates (from cloud Site Manager API)
         controller_container = ui.column().classes("w-full mt-4 gap-2")
 
         firmware_container = ui.column().classes("w-full mt-4 gap-4")
 
-        @admin_only
-        def run_firmware_check():
-            check_result.text = "Checking..."
-            spinner.visible = True
-            check_btn.disable()
-            ui.notify("Checking firmware versions...", type="info")
-
-            # Device-level firmware (local Integration API)
+        def firmware_task():
+            # Device firmware (local Integration API), then controller updates (cloud API)
             result = sync_firmware_info()
-
-            # Controller/application updates (cloud Site Manager API)
             ctrl_result = sync_controller_updates()
-
-            spinner.visible = False
-            check_btn.enable()
-
-            if result["errors"]:
-                for err in result["errors"][:3]:
-                    ui.notify(f"Error: {err}", type="negative")
+            updates = result["updates_available"] + ctrl_result.get("updates_available", 0)
+            problems = [f"Error: {e}" for e in result["errors"][:3]]
             # Controller errors are informational (cloud API may not be configured)
-            for err in ctrl_result.get("errors", [])[:2]:
-                ui.notify(f"Controller check: {err}", type="warning")
+            problems += [f"Controller check: {e}" for e in ctrl_result.get("errors", [])[:2]]
+            return (f"Checked {result['checked']} devices + {ctrl_result.get('checked', 0)} controllers: "
+                    f"{updates} update(s) available", problems)
 
-            total_updates = result["updates_available"] + ctrl_result.get("updates_available", 0)
-            check_result.text = (
-                f"Checked {result['checked']} devices + "
-                f"{ctrl_result.get('checked', 0)} controllers — "
-                f"{total_updates} update(s) available"
-            )
-            if total_updates:
-                ui.notify(
-                    f"{total_updates} update(s) available!",
-                    type="warning",
-                )
-            else:
-                ui.notify("Everything up to date", type="positive")
+        def checked():
             refresh_controller_list()
             refresh_firmware_list()
+
+        @admin_only
+        def run_firmware_check():
+            start_job(status, "firmware", "Checking firmware versions", firmware_task)
 
         # Firmware history
         ui.separator().classes("my-6")

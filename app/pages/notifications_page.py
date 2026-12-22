@@ -1,6 +1,6 @@
 """Notifications settings and history page."""
 
-from nicegui import ui
+from nicegui import run, ui
 
 from app.services.notification_service import (
     is_notifications_enabled,
@@ -89,11 +89,12 @@ NOTIFY_PUSHOVER_USER=your_user_key""", language="bash").classes("w-full")
             test_result = ui.label("").classes("text-sm mt-2")
 
             @admin_only
-            def send_test():
+            async def send_test():
                 if not is_notifications_enabled():
                     ui.notify("Notifications are disabled", type="warning")
                     return
-                results = send_notification(
+                results = await run.io_bound(
+                    send_notification,
                     subject="Test Notification",
                     message="This is a test notification from Home Lab Manager.",
                     priority="normal",

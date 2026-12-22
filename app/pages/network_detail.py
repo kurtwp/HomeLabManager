@@ -5,7 +5,7 @@ Shown as the right-hand panel of the Networks page.
 
 import ipaddress
 
-from nicegui import ui
+from nicegui import run, ui
 
 from app.database.db import get_session
 from app.models.ip_address import AssignmentType, IPStatus
@@ -179,11 +179,15 @@ def _addresses(network_id: int, cidr: str, ips: list):
     """The address table and subnet map, with adding, deleting and hostname refresh."""
 
     @admin_only
-    def refresh_hostnames():
+    async def refresh_hostnames():
+        ui.notify("Looking up hostnames...", type="info")
+        with get_session() as s:
+            addresses = [ip.address for ip in get_ips_for_network(s, network_id)]
+        names = await run.io_bound(lambda: {a: resolve_hostname(a) for a in addresses})
         with get_session() as s:
             updated = 0
             for ip in get_ips_for_network(s, network_id):
-                new_hostname = resolve_hostname(ip.address)
+                new_hostname = names.get(ip.address)
                 if new_hostname and new_hostname != ip.hostname:
                     ip.hostname = new_hostname
                     updated += 1

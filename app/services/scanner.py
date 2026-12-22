@@ -19,6 +19,7 @@ from app.models.scan_log import ScanLog
 from app.models.changelog import EntityType, ActionType
 from app.services.changelog_service import log_change
 from app.services.drift_service import follows_network, record_observations
+from app.services.jobs import one_at_a_time
 
 
 def resolve_hostname(ip: str) -> str | None:
@@ -88,6 +89,7 @@ def discover_hosts(cidr: str) -> dict[str, str | None]:
     return {address: mac or neighbors.get(address) for address, mac in hosts.items()}
 
 
+@one_at_a_time
 def scan_network(session: Session, network_id: int) -> ScanLog:
     """
     Scan a network for active hosts using nmap ping scan.
@@ -183,7 +185,8 @@ def scan_network(session: Session, network_id: int) -> ScanLog:
 
     # Mark IPs not found as inactive — but only if they haven't been seen recently
     # by another source (like UniFi sync). Protect IPs seen within the last hour.
-    recent_threshold = datetime.now(timezone.utc) - timedelta(hours=1)
+    # Naive, like the times SQLite returns
+    recent_threshold = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=1)
 
     for ip_entry in existing_ips:
         if ip_entry.address not in discovered_hosts:

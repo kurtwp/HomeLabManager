@@ -218,3 +218,11 @@ def test_unifi_sync_does_not_overwrite_what_you_wrote(db_session, lan, monkeypat
     assert (mine.mac_address, mine.hostname, mine.assignment_type) == (MAC_A, "nas", AssignmentType.STATIC)
     assert (theirs.mac_address, theirs.hostname) == (MAC_B, "new")
     assert db_session.query(drift.Observation).filter_by(source="unifi").count() == 2
+
+
+def test_scan_copes_with_a_known_address_that_does_not_answer(db_session, lan, monkeypatch):
+    silent = record(db_session, lan, 150, assignment_type=AssignmentType.DHCP, source="nmap_scan",
+                    last_seen=datetime(2020, 1, 1))
+    monkeypatch.setattr(scanner, "discover_hosts", lambda cidr: {})
+    result = scanner.scan_network(db_session, lan.id)
+    assert (result.hosts_removed, silent.status) == (1, IPStatus.INACTIVE)
