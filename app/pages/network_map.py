@@ -101,21 +101,23 @@ def render_network_map():
                     ui.label(detail).classes("map-detail")
 
         def branch(node):
+            clients = [c for c in node.children if not c.children and c.kind == "client"]
             with ui.element("li"):
-                with ui.element("button").classes(classes(node)).on("click", lambda m=node.mac: select(m)) \
-                        .props(f'aria-pressed={"true" if node.mac == state["selected"] else "false"}'):
-                    ui.label(node.name).classes("font-semibold")
-                    facts = [_KINDS[node.kind], _where(node), "" if node.online else "OFFLINE"]
-                    ui.label(" · ".join(f for f in facts if f)).classes("map-detail")
-                clients = [c for c in node.children if not c.children and c.kind == "client"]
-                if clients:
-                    open_ = node.mac in state["expanded"]
-                    with ui.element("div").classes("map-clients"):
-                        for item in clients if open_ else clients[:SHOWN]:
-                            client(item)
-                        if len(clients) > SHOWN:
-                            ui.button("Show fewer" if open_ else f"{len(clients) - SHOWN} more",
-                                      on_click=lambda m=node.mac: expand(m)).props("flat dense no-caps")
+                # A device and what is on it make one box, so the line below hangs from the box
+                with ui.element("div").classes("map-group" if clients else "map-single"):
+                    with ui.element("button").classes(classes(node)).on("click", lambda m=node.mac: select(m)) \
+                            .props(f'aria-pressed={"true" if node.mac == state["selected"] else "false"}'):
+                        ui.label(node.name).classes("font-semibold")
+                        facts = [_KINDS[node.kind], _where(node), "" if node.online else "OFFLINE"]
+                        ui.label(" · ".join(f for f in facts if f)).classes("map-detail")
+                    if clients:
+                        open_ = node.mac in state["expanded"]
+                        with ui.element("div").classes("map-clients"):
+                            for item in clients if open_ else clients[:SHOWN]:
+                                client(item)
+                            if len(clients) > SHOWN:
+                                ui.button("Show fewer" if open_ else f"{len(clients) - SHOWN} more",
+                                          on_click=lambda m=node.mac: expand(m)).props("flat dense no-caps")
                 below = [c for c in node.children if c not in clients]
                 if below:
                     with ui.element("ul"):
@@ -177,9 +179,11 @@ def _impact_card(impact, lost):
         for service in impact.services[:15]:
             with ui.row().classes("w-full items-center justify-between no-wrap").style(
                     "border-top:1px solid rgb(var(--line)); padding-top:.35rem"):
-                ui.label(f"{service.name} on {service.where}")
+                ui.label(f"{service.label} on {service.where}")
                 if service.down:
                     ui.label("Down now").classes("attention-badge text-red")
+        for address, machine in impact.also:
+            ui.label(f"{machine} also has {address}, which goes with it.").classes("text-sm text-gray-500")
         if len(impact.services) > 15:
             ui.label(f"and {len(impact.services) - 15} more").classes("text-sm text-gray-500")
         ui.label("Click a switch or access point to ask about it. Services are the ones found on the "
