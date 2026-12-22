@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from app.models.address_history import AddressSighting
 from app.models.custom_field import CustomFieldValue
 from app.models.documentation import Documentation
 from app.models.ip_address import AssignmentType, IPAddress, IPStatus
@@ -83,7 +84,21 @@ def record_observations(session: Session, seen: list[dict], source: str,
         row.mac_address = mac or row.mac_address
         row.hostname = item.get("hostname") or row.hostname
         row.last_seen = when
+        _record_sighting(session, item["address"], mac, item.get("hostname"), when)
     session.flush()
+
+
+def _record_sighting(session: Session, address: str, mac: str | None, hostname: str | None,
+                     when: datetime) -> None:
+    """One row per device per address per day: the history on the address page."""
+    day = when.replace(tzinfo=timezone.utc).astimezone().date()
+    row = session.query(AddressSighting).filter_by(address=address, day=day, mac_address=mac or "").first()
+    if row is None:
+        row = AddressSighting(address=address, day=day, mac_address=mac or "", last_seen=when)
+        session.add(row)
+        session.flush()
+    row.hostname = hostname or row.hostname
+    row.last_seen = max(row.last_seen, when)
 
 
 def _network_checks(networks: list[Network], observations: list[Observation]) -> dict[int, datetime]:

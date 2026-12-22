@@ -65,21 +65,27 @@ When an IP is deleted:
 
 ## IP Detail Page
 
-Clicking an IP address navigates to `/ips/{id}`, which provides:
+Click any address to open it.
 
 ### Header
-- IP address in large monospace text
-- Status badge (Active/Inactive)
-- Assignment type badge (Static/DHCP/Reserved)
-- Delete button
 
-### Details Panel
-- **Hostname** — resolved name
-- **MAC Address** — with automatic OUI manufacturer lookup (e.g. "AA:BB:CC:DD:EE:FF (Ubiquiti)")
-- **Network** — parent subnet name
-- **Last Seen** — when the IP was last active
-- **Created** — when the record was first added
-- **Device** — linked device name (if any)
+The address, hostname, status and network, with **Wake** (when a MAC is recorded), **Edit** (hostname, MAC, type) and **Delete**.
+
+### Who has had this address
+
+A 30-day strip (seen, monitor down, not seen) and the devices that held the address. It is built from scans and UniFi syncs, one entry per device per day, so it starts from the first check after upgrading.
+
+### Services on this address
+
+**Find services** tries common TCP ports. Name what it finds, open web services, or add a port to the Port Monitor. Existing port monitors appear here too.
+
+### Record
+
+MAC and maker, type, dates, linked device and monitor uptime. It also notes other addresses using the same MAC, which is normal for one machine with two addresses.
+
+### Get an address
+
+Also on the home page and each network. It offers the lowest address that is not recorded, monitored, inside the DHCP range or seen in the last 30 days, and where nothing answers ping, common TCP ports or ARP. Anything that could not be checked is listed. ARP only works on the server's own network, so on other networks a device that ignores everything can be missed. **Reserve it** records the address as reserved.
 
 ### Device Type Assignment
 A dropdown lets you assign or change the device type for the IP. This works by:

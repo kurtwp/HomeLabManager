@@ -14,7 +14,7 @@ from app.models.changelog import ActionType, Changelog, EntityType
 from app.models.device import Device
 from app.models.ip_address import IPAddress
 from app.models.network import Network
-from app.models.observation import Observation
+from app.models.observation import DriftIgnore, Observation
 from app.models.scan_log import ScanLog
 from app.models.ssl_certificate import SSLCertificate
 from app.models.uptime_monitor import MonitoredHost
@@ -41,6 +41,7 @@ class Item:
     wake_mac: str | None = None
     mac: str | None = None              # an unknown device that can be trusted
     finding: Finding | None = None      # a record difference that can be ignored
+    shared: tuple[str, str] | None = None   # MAC and its addresses, if that is fine
 
 
 @dataclass(frozen=True)
@@ -137,15 +138,30 @@ def _summed(items: list[Item], rest: str, link: str) -> list[Item]:
                                   link=link, link_label="Review")]
 
 
+def accept_shared_mac(session: Session, shared: tuple[str, str]) -> None:
+    """One machine may hold two addresses. Stop listing these until they change."""
+    key = dict(address=shared[0], kind="samemac", value=shared[1])
+    if not session.query(DriftIgnore).filter_by(**key).first():
+        session.add(DriftIgnore(**key))
+        session.commit()
+
+
 def _conflicts(session: Session) -> list[Item]:
     conflicts = detect_all_conflicts(session)
     items = [Item("conflict", "Conflict", "text-red",
                   f"{c['address']} is recorded {c['count']} times", link=f"/ips/{c['entries'][0]['id']}")
              for c in conflicts["ip_conflicts"]]
-    items += [Item("conflict", "Conflict", "text-red",
-                   f"MAC {c['mac_address']} is on {c['count']} addresses",
-                   ", ".join(e["address"] for e in c["entries"][:4]), f"/ips/{c['entries'][0]['id']}")
-              for c in conflicts["mac_conflicts"]]
+    accepted = {(i.address, i.value) for i in session.query(DriftIgnore).filter_by(kind="samemac")}
+    for c in conflicts["mac_conflicts"]:
+        addresses = sorted(e["address"] for e in c["entries"])
+        shared = (c["mac_address"], ",".join(addresses)[:255])
+        devices = {d for (d,) in session.query(IPAddress.device_id)
+                   .filter(IPAddress.id.in_([e["id"] for e in c["entries"]]))}
+        if shared in accepted or (len(devices) == 1 and None not in devices):
+            continue  # recorded as one device
+        items.append(Item("conflict", "Same MAC", "text-orange",
+                          f"MAC {c['mac_address']} is on {c['count']} addresses",
+                          ", ".join(addresses[:4]), f"/ips/{c['entries'][0]['id']}", shared=shared))
     return _summed(items, "{} more conflicts", "/records-check")
 
 
