@@ -121,7 +121,7 @@ Actions:
 - **IP Addresses** — a device can have multiple IPs linked to it. These show on the device detail page and the IP list.
 - **Tags** — shared tag system across devices, networks, and IPs for unified filtering.
 - **UniFi Sync** — when syncing from UniFi, discovered infrastructure devices (APs, switches, gateways) are automatically created or updated in the devices list.
-- **Dashboard** — the main dashboard shows separate counts for UniFi devices vs other devices.
+- **Dashboard** — the home page shows the device count, and lists warranties that have ended or end within 30 days.
 - **Custom Fields** — extend the device model with any additional fields you need.
 
 ## Tips

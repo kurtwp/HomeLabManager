@@ -123,6 +123,11 @@ html[data-theme=dark] .theme-dark {{ background:rgb(var(--brand)) !important; co
 .cell-notes ul, .cell-notes ol {{ padding-left:1.1rem; }}
 .cell-notes ul {{ list-style:disc; }}
 .cell-notes ol {{ list-style:decimal; }}
+.attention-row {{ display:grid; grid-template-columns:9rem minmax(0,1fr) auto; gap:.75rem; width:100%;
+  align-items:center; padding:.6rem 0; border-top:1px solid rgb(var(--line)); }}
+.attention-badge {{ justify-self:start; font-size:.75rem; font-weight:600; padding:.1rem .6rem;
+  border:1px solid currentColor; border-radius:999px; white-space:nowrap; }}
+@media (max-width:700px) {{ .attention-row {{ grid-template-columns:minmax(0,1fr); gap:.35rem; }} }}
 .data-table {{ width:100%; border-collapse:collapse; font-size:.875rem; text-align:left; }}
 .data-table th {{ padding:.5rem; font-size:.75rem; font-weight:600; color:rgb(var(--muted));
   border-bottom:1px solid rgb(var(--line)); white-space:nowrap; text-align:left; }}
