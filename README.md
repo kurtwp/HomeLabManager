@@ -82,7 +82,7 @@ python main.py
 Open **http://localhost:8080**, add a network, press **Scan now**.
 
 > [!IMPORTANT]
-> Login is off until the first account exists, and the app listens on all interfaces by default. Go to `http://localhost:8080/login` and create your admin account before anyone else on your network does. Also set your own `API_KEY` in `.env`, or delete that line to keep the API off. The sample value is public.
+> Login is off until the first account exists, and the app listens on all interfaces by default. Go to `http://localhost:8080/login` and create your admin account before anyone else on your network does. The REST API stays off until you set an `API_KEY` in `.env`.
 
 **You need:** Python 3.14 (3.11 or newer should also work, but only 3.14 has been tested). `nmap` is recommended for scanning, with ICMP ping as the fallback.
 
