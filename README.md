@@ -42,7 +42,7 @@ Home Lab Manager is a self-hosted IPAM and equipment tracker that writes your ne
 ### Records vs. network
 Moved, renamed or swapped devices show up side by side with what you wrote down.
 
-<img src="assets/readme/records.png" alt="Records vs. network page with a different device, a moved printer and a renamed host">
+<img src="assets/readme/moved-device.gif" alt="Animated demo: the dashboard reports a moved printer, Review opens Records vs. network, Follow it updates the record, and the dashboard drops from 7 things to 6">
 
 ### What breaks if this breaks?
 With UniFi connected, click any switch or access point to see everything behind it.
