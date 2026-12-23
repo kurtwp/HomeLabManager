@@ -1,73 +1,175 @@
-# Home Lab Manager
+<div align="center">
 
-A self-hosted IP address management (IPAM) and equipment tracking application for home labs. Built with Python, NiceGUI, and SQLite.
+<img src="assets/readme/banner.svg" alt="Home Lab Manager: know every address on your network" width="100%">
 
-## Features
+<br>
 
-- **Network/VLAN tracking** with clickable subnet maps showing IP allocation
-- **Device inventory** with type categorization and manufacturer/model info
-- **IP address management** — static, DHCP, reserved assignments with status tracking
-- **Address history and services** — who has had each address over 30 days, and what answers on it
-- **Get an address** — offers a free address after checking records, past use, ping, common ports and ARP
-- **Network map** — drawn from UniFi port data, showing what a failed switch would take with it
-- **Records vs. network** — see where your records and the live network disagree, and fix each with one click
-- **Network scanning** — discover hosts via nmap or ICMP, auto-add/remove IPs, resolve hostnames
-- **UniFi integration** — local API sync for networks, devices, clients; firmware tracking; Site Manager cloud API
-- **Monitoring** — uptime ping monitor, port monitor, SSL certificate tracking, domain expiry tracking
-- **Notifications** — email, webhook (Discord/Slack), Pushover, Telegram; per-event channel preferences
-- **Security** — bcrypt password hashing, role-based access (admin/viewer), failed login tracking with lockout, MAC watchlist
-- **Markdown notes** on IPs, devices, and networks with live preview
-- **Knowledge base** — how-to guides, troubleshooting docs, and runbooks
-- **Tags & labels** with color coding for visual organization
-- **Global search** across all entities
-- **Changelog** — full audit history of all changes
-- **CSV import/export** for bulk operations and backup
-- **Dashboard** that lists what needs you (monitors down, unknown devices, record differences, conflicts, expiring certificates, domains and warranties), with network usage, the last day's changes and quick-add forms
-- **Scheduled scans** — automatic network discovery, firmware checks, SSL/domain monitoring
-- **REST API** — FastAPI-powered JSON API for Home Assistant, Grafana, Ansible, and custom integrations
-- **Database migrations** — Alembic-managed schema versioning
+[![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![NiceGUI](https://img.shields.io/badge/UI-NiceGUI-5898d4?style=for-the-badge)](https://nicegui.io/)
+[![SQLite](https://img.shields.io/badge/Data-SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://sqlite.org/)
+[![UniFi optional](https://img.shields.io/badge/UniFi-optional-0559C9?style=for-the-badge&logo=ubiquiti&logoColor=white)](#-configuration)
+[![License](https://img.shields.io/badge/License-PolyForm_Noncommercial-8b5cf6?style=for-the-badge)](LICENSE)
 
-## Interface
+**[Quick start](#-quick-start)** · **[The tour](#-the-tour)** · **[Features](#-everything-in-the-box)** · **[API](#-rest-api)** · **[Docs](docs/)**
 
-- **Side menu** grouped into IPAM, Devices, Discovery, Monitoring, Notes & Docs, Telephony, Data and Admin, with the Dashboard at the top. Viewers don't see links to admin-only pages.
-- **Quick search** in the header (Ctrl+K or Cmd+K) for networks, IP addresses, devices and docs
-- **Themes** — Light, Slate (default) and Dark, remembered for each browser
-- **Monitor status** in the header showing whether any monitored host is down
+</div>
 
-## Screenshots
+---
 
-*(Coming soon)*
+**Your spreadsheet says the printer is at `.40`. The printer disagrees.**
 
-## Quick Start
+Home Lab Manager is a self-hosted IPAM and equipment tracker that writes your network down, then keeps checking whether what you wrote is still true. One app, a SQLite database, your own hardware.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="assets/readme/home-light.png">
+  <img alt="Dashboard listing what needs attention: a host that is down, a different device on an address, a moved printer, and expiring certificate, warranty and domain" src="assets/readme/home.png">
+</picture>
+
+<p align="center"><sub>Every screenshot here shows a made-up demo network.</sub></p>
+
+## ✨ Why you might keep it open
+
+| Feature | What it does for you |
+|---|---|
+| 🚨 **It tells you what needs you** | Hosts that are down, strangers on your addresses, expiring certificates, domains and warranties, all in one list. |
+| 🔍 **It checks your records** | Records vs. network shows where the two disagree. Fix most differences with one click, or ignore them. |
+| 🕰️ **It remembers** | Who has had each address over the last 30 days, and which services answer on it. |
+| 🎯 **It finds you a free address** | Checked against records, past use, ping, common ports and ARP before it is offered. |
+| 💥 **It answers "what if this switch dies?"** | A map drawn from UniFi port data lists the devices and services you would lose. |
+
+## 📸 The tour
+
+### Records vs. network
+Moved, renamed or swapped devices show up side by side with what you wrote down.
+
+<img src="assets/readme/records.png" alt="Records vs. network page with a different device, a moved printer and a renamed host">
+
+### What breaks if this breaks?
+With UniFi connected, click any switch or access point to see everything behind it.
+
+<img src="assets/readme/map.png" alt="Network map with a panel listing what would be lost if the core switch failed">
+
+### Every address has a story
+Thirty days of history, the services that answer, and a Wake-on-LAN button.
+
+<img src="assets/readme/address.png" alt="Address page with a 30 day history strip and a list of services">
+
+### See the whole subnet at a glance
+Static, DHCP, reserved, inactive and free, one square each.
+
+<img src="assets/readme/subnet.png" alt="Subnet map of a /24 with each address coloured by type">
+
+<details>
+<summary><b>More: what is on every switch port</b></summary>
+<br>
+<img src="assets/readme/ports.png" alt="Ports view listing what is plugged into each switch and access point">
+</details>
+
+## 🚀 Quick start
 
 ```bash
-# Clone the repo
 git clone https://github.com/kurtwp/HomeLabManager.git
 cd HomeLabManager
 
-# Create virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
-
-# Install dependencies
 pip install -r requirements.txt
 
-# Configure environment
-cp .env.example .env
-# Edit .env with your settings
-
-# Run the app
+cp .env.example .env      # then edit it
 python main.py
 ```
 
-Open http://localhost:8080 in your browser.
+Open **http://localhost:8080**, add a network, press **Scan now**.
 
-## Requirements
+> [!IMPORTANT]
+> Login is off until the first account exists, and the app listens on all interfaces by default. Go to `http://localhost:8080/login` and create your admin account before anyone else on your network does. The REST API stays off until you set an `API_KEY` in `.env`.
 
-- Python 3.14 (3.11 or newer should also work, but only 3.14 has been tested)
-- nmap (optional, for network scanning — falls back to ICMP ping)
+**You need:** Python 3.14 (3.11 or newer should also work, but only 3.14 has been tested). `nmap` is recommended for scanning, with ICMP ping as the fallback.
 
-## Configuration
+Running it for real? The **[installation guide](INSTALL.md)** covers Ubuntu, a systemd service, backups and upgrades.
+
+## 🧭 How it works
+
+```mermaid
+flowchart LR
+    A["nmap · ping · SNMP"] --> C
+    B["UniFi (optional)"] --> C
+    U["You · CSV import"] --> R
+    C["What was seen"] <-->|compare| R["What you wrote down"]
+    R --> DB[("SQLite")]
+    C --> DB
+    DB --> W["Web UI"]
+    DB --> API["REST API"]
+    DB --> N["Email · Discord · Slack · Pushover · Telegram"]
+```
+
+## 🧰 Everything in the box
+
+<details open>
+<summary><b>🌐 Addresses and networks</b></summary>
+
+- Networks and VLANs with clickable subnet maps
+- Static, DHCP and reserved assignments with status tracking
+- Address history, services, and **Get an address**
+- Records vs. network comparison and conflict detection
+- DHCP lease view and IPv4/IPv6 calculator
+
+</details>
+
+<details>
+<summary><b>🖥️ Devices and discovery</b></summary>
+
+- Inventory with types, manufacturer, model, locations and custom fields
+- Scanning with nmap or ping, SNMP discovery, hostname resolution
+- UniFi sync of networks, devices and clients, firmware tracking, Site Manager cloud API, firewall rule viewer
+- Network map and switch port view (UniFi)
+- MAC watchlist and Wake-on-LAN
+
+</details>
+
+<details>
+<summary><b>📡 Monitoring and alerts</b></summary>
+
+- Uptime (ping) and port monitors
+- SSL certificate, domain expiry and warranty tracking
+- Email, webhook (Discord/Slack), Pushover and Telegram, with per-event channel choices
+- Scheduled scans and checks
+
+</details>
+
+<details>
+<summary><b>📝 Notes, records and access</b></summary>
+
+- Markdown notes on addresses, devices and networks, with live preview
+- A knowledge base for how-tos, troubleshooting and runbooks
+- Tags, global search (Ctrl+K / Cmd+K) and a full change history
+- CSV import and export, backup and restore
+- Admin and viewer roles, bcrypt passwords, lockout after failed logins
+- Light, Slate (default) and Dark themes
+
+</details>
+
+<details>
+<summary><b>☎️ Telephony</b></summary>
+
+Number ranges, phone numbers and customers, kept in a separate database.
+
+</details>
+
+## 🔌 REST API
+
+Set `API_KEY` in `.env`, restart, and plug in Home Assistant, Grafana, Ansible or a shell script. Add `API_READ_ONLY_KEY` for tools that should look but not touch.
+
+```bash
+curl -H "X-API-KEY: $API_KEY" http://localhost:8080/api/dashboard
+```
+
+Interactive docs are at `/api/docs`. Details are in the [REST API guide](docs/rest-api.md).
+
+## ⚙ Configuration
+
+<details>
+<summary><b>Environment variables</b></summary>
 
 Copy `.env.example` to `.env` and set your values:
 
@@ -88,7 +190,14 @@ Copy `.env.example` to `.env` and set your values:
 | `NOTIFY_PUSHOVER_ENABLED` | Enable Pushover alerts | `false` |
 | `NOTIFY_TELEGRAM_ENABLED` | Enable Telegram alerts | `false` |
 
-## Project Structure
+</details>
+
+## 🏗️ Under the hood
+
+**Python · NiceGUI · FastAPI · SQLAlchemy · SQLite · Alembic · APScheduler**
+
+<details>
+<summary><b>Project structure</b></summary>
 
 ```
 HomeLabManager/
@@ -110,32 +219,25 @@ HomeLabManager/
     └── utils/                 # Validators, formatters, constants
 ```
 
-## Tech Stack
+</details>
 
-- **Backend**: Python 3.14
-- **UI Framework**: [NiceGUI](https://nicegui.io/)
-- **API Framework**: [FastAPI](https://fastapi.tiangolo.com/) (auto-generated OpenAPI docs)
-- **Database**: SQLite via SQLAlchemy
-- **Migrations**: Alembic
-- **Scanning**: python-nmap / ping3
-- **Markdown**: markdown-it-py
-- **Auth**: bcrypt password hashing
-- **Scheduling**: APScheduler (background scans, firmware checks, SSL/domain monitoring)
+## 🗺️ Roadmap
 
-## Roadmap
+- [x] Core records, scanner, notes, search and history
+- [x] Subnet maps, tags, CSV import/export
+- [x] UniFi integration, scheduled scans, custom fields
+- [x] Notifications, accounts, firmware and uptime monitoring
+- [x] REST API
+- [x] Attention dashboard, records check, address history and network map
+- [ ] Reporting and a mobile-friendly layout
 
-- [x] Phase 1A: Core CRUD, scanner, notes, search, changelog
-- [x] Phase 1B: Subnet grid, tags, CSV import/export, quick-add
-- [x] Phase 2: UniFi API integration, scheduled scans, custom fields
-- [x] Phase 2.5: Notifications, auth, firmware tracking, monitoring
-- [x] Phase 3: REST API
-- [ ] Phase 3.5: Reporting, mobile-responsive design
+The long version is in [home-lab-features.md](home-lab-features.md).
 
-See [home-lab-features.md](home-lab-features.md) for the full feature roadmap.
+## 🤝 Join in
 
-## License
+Found a bug or want a feature? [Open an issue](https://github.com/kurtwp/HomeLabManager/issues). Before sending code, please read the [contributor agreement](CLA.md).
 
-## 💼 Commercial Use & Licensing
+## 💼 License and commercial use
 
 Home Lab Manager is free for personal, home lab, and educational use under the PolyForm Noncommercial License. 
 
@@ -145,3 +247,9 @@ If you represent a business and want to use, modify, or integrate Home Lab Manag
 
 📬 **Contact:** Open an inquiry on the [GitHub issues page](https://github.com/kurtwp/HomeLabManager/issues).
 
+<div align="center">
+<br>
+
+**If it saved you from one address conflict, give it a ⭐**
+
+</div>
