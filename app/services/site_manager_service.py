@@ -67,6 +67,15 @@ def fetch_hosts() -> list[dict]:
         return data if isinstance(data, list) else data.get("data", [])
 
 
+def host_names() -> dict[str, str]:
+    """Console names by ID, or nothing when they can't be fetched."""
+    try:
+        hosts = fetch_hosts()
+    except Exception:
+        return {}
+    return {h.get("id"): (h.get("reportedState") or {}).get("hostname") for h in hosts}
+
+
 def fetch_host_by_id(host_id: str) -> dict:
     """Fetch a specific host by ID."""
     with _get_client() as client:

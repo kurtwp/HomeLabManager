@@ -25,6 +25,7 @@ from app.models.firmware_history import FirmwareHistory
 from app.models.controller_firmware import ControllerFirmware
 from app.models.isp_reading import IspReading
 from app.models.app_setting import AppSetting
+from app.models.isp_alert import IspAlert
 from app.services.mac_watchlist_service import KnownMAC
 from app.services.webhook_trigger_service import WebhookTrigger
 from app.services.domain_service import TrackedDomain
@@ -65,6 +66,7 @@ __all__ = [
     "ControllerFirmware",
     "IspReading",
     "AppSetting",
+    "IspAlert",
     "KnownMAC",
     "WebhookTrigger",
     "TrackedDomain",

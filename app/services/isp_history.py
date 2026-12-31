@@ -49,14 +49,16 @@ def save(session: Session, consoles: list[Console], now: datetime) -> int:
     return stored
 
 
-def load(session: Session, since: datetime) -> list[Console]:
+def load(session: Session, since: datetime, until: datetime | None = None) -> list[Console]:
     """Saved readings, oldest first, with a separate Wan for each ISP a port has had."""
     found: dict[str, dict[tuple[str, str], Wan]] = {}
-    rows = session.execute(select(
+    query = select(
         IspReading.host_id, IspReading.wan, IspReading.isp, IspReading.time,
         *(getattr(IspReading, name) for name in VALUES),
-    ).where(IspReading.time >= _naive(since)).order_by(IspReading.time))
-    for host_id, key, isp, time, *values in rows:
+    ).where(IspReading.time >= _naive(since)).order_by(IspReading.time)
+    if until:
+        query = query.where(IspReading.time < _naive(until))
+    for host_id, key, isp, time, *values in session.execute(query):
         wan = found.setdefault(host_id, {}).setdefault((key, isp), Wan(key, isp, isp=isp))
         wan.points.append(Point(time.replace(tzinfo=timezone.utc), *values))
     return [Console(host_id, list(wans.values())) for host_id, wans in found.items()]

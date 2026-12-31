@@ -33,7 +33,7 @@ One self-hosted app combining IP management, equipment inventory, UniFi sync, mo
 
 - IPAM: networks and VLANs, subnet maps, IP assignments and status, conflict detection, IPv4 and IPv6 calculator.
 - Inventory: devices, types, locations, custom fields, tags, firmware tracking.
-- Monitoring: uptime, ports, SSL certificates, domain expiry.
+- Monitoring: uptime, ports, internet connections, SSL certificates, domain expiry.
 - Records: Markdown notes, a knowledge base, change history, global search, CSV import and export, backup and restore.
 - Telephony (number ranges, phone numbers, customers, stored in a separate database) is part of the product but secondary to the home lab functions.
 - UniFi features are optional and need the user's own UniFi console and API key.

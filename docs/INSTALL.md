@@ -221,6 +221,7 @@ Back up these files:
 | `.env` | API keys and configuration |
 | `home_lab_manager.db` | All application data except telephony |
 | `pstn.db` | Telephony data, if you use it |
+| `archive/` | Archived ping results, if you use the ping archive |
 
 The app uses these databases while it runs, and a plain file copy can miss recent changes. Use `sqlite3 ... ".backup ..."` as shown below.
 
@@ -238,6 +239,9 @@ cp $APP_DIR/.env $BACKUP_DIR/.env
 sqlite3 $APP_DIR/home_lab_manager.db ".backup $BACKUP_DIR/home_lab_manager_$DATE.db"
 if [ -f $APP_DIR/pstn.db ]; then
   sqlite3 $APP_DIR/pstn.db ".backup $BACKUP_DIR/pstn_$DATE.db"
+fi
+if [ -d $APP_DIR/archive ]; then
+  cp -ru $APP_DIR/archive $BACKUP_DIR/
 fi
 # Keep only last 7 days
 find $BACKUP_DIR -name "*.db" -mtime +7 -delete
@@ -268,6 +272,8 @@ cp /path/to/backup/home_lab_manager_YYYYMMDD.db home_lab_manager.db
 # If you use telephony:
 rm -f pstn.db-wal pstn.db-shm
 cp /path/to/backup/pstn_YYYYMMDD.db pstn.db
+# If you use the ping archive:
+cp -r /path/to/backup/archive .
 ```
 
 Start the app with `sudo systemctl start homeipmanager`. On a new server, do Step 7 to create the service first.
