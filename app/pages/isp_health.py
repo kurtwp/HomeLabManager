@@ -6,12 +6,14 @@ from html import escape
 
 from nicegui import run, ui
 
+from app.pages.isp_report_dialog import open_reports
 from app.pages.theme import chart
 from app.services.isp_health import (
-    Console, Incident, Point, Reading, Wan, combine, down_together, find_incidents, format_seconds,
-    log_readings, merge, parse, score, strip, thin, trouble_by_hour, within,
+    Console, Incident, Point, Reading, Wan, combine, describe_span, describe_time, down_together,
+    find_incidents, format_seconds, log_readings, merge, parse, score, strip, thin, trouble_by_hour, within,
 )
 from app.services.isp_history import saved_consoles
+from app.services.isp_reports import as_csv
 from app.services.site_manager_service import fetch_devices, fetch_hosts, fetch_isp_metrics
 
 RANGES = {24: "24 hours", 168: "7 days", 720: "30 days", 2160: "90 days", 8760: "1 year"}
@@ -38,10 +40,6 @@ LEGEND = {  # small enough for all four states to fit on a phone
 def _local(time: datetime) -> str:
     """Server time without an offset, which ECharts then shows as it is."""
     return time.astimezone().strftime("%Y-%m-%dT%H:%M:%S")
-
-
-def _when(time: datetime) -> str:
-    return time.astimezone().strftime("%a %b %d, %H:%M")
 
 
 # --- Chart options ---
@@ -82,7 +80,7 @@ def strip_options(wans: list[Wan], hours: int, cell_minutes: int, now: datetime)
     data, times = [], []
     for row, wan in enumerate(wans):
         cells = strip(wan.points, hours, cell_minutes, now)
-        times = [_when(c.start) for c in cells]
+        times = [describe_time(c.start) for c in cells]
         for column, cell in enumerate(cells):
             number, words, _ = STATES[cell.state]
             if cell.loss:
@@ -158,7 +156,7 @@ def _latest(wan: Wan) -> None:
         _tile("check_circle", up_colour, _unit(uptime, "%"), "Uptime")
         _tile("error_outline", loss_colour, _unit(loss, "%"), "Packet Loss")
         _tile("timer_off", "gray", format_seconds(point.downtime), "Downtime")
-    ui.label(f"Latest reading: {_when(point.time)}. Plan speeds are what UniFi has on file, not a speed test.").classes("text-xs text-gray-400")
+    ui.label(f"Latest reading: {describe_time(point.time)}. Plan speeds are what UniFi has on file, not a speed test.").classes("text-xs text-gray-400")
 
 
 def _history(wans: list[Wan], cut: bool) -> None:
@@ -166,7 +164,7 @@ def _history(wans: list[Wan], cut: bool) -> None:
     names = ["Time", "ISP", "Latency", "Highest", "Packet loss", "Downtime", "Uptime"]
     columns = [{"name": n, "label": n, "field": n, "align": "left" if n in ("Time", "ISP") else "right"} for n in names]
     rows = [{
-        "id": i, "Time": _when(p.time), "ISP": w.label, "Latency": _unit(p.latency, " ms"),
+        "id": i, "Time": describe_time(p.time), "ISP": w.label, "Latency": _unit(p.latency, " ms"),
         "Highest": _unit(p.max_latency, " ms"), "Packet loss": _unit(p.loss, "%"),
         "Downtime": format_seconds(p.downtime), "Uptime": _unit(p.uptime, "%"),
     } for i, (p, w) in enumerate(readings)]
@@ -246,11 +244,6 @@ def _together(connections: dict[str, list[Reading]]) -> str:
     return f"{' and '.join(down)} went down, but never all connections at once in the last 30 days."
 
 
-def _span(incident: Incident) -> str:
-    start, end = incident.start.astimezone(), incident.end.astimezone()
-    return f"{_when(start)}–{end:%H:%M}" if start.date() == end.date() else f"{_when(start)} – {_when(end)}"
-
-
 def _incidents(wans: list[Wan], recent: Console | None, hours: int, now: datetime) -> None:
     """Every outage and packet loss in the range, newest first."""
     five = {w.key: within(w.points, hours, now) for w in recent.wans} if recent else {}
@@ -268,12 +261,12 @@ def _incidents(wans: list[Wan], recent: Console | None, hours: int, now: datetim
     outages = [incident for incident, _ in found if incident.state == "down"]
     summary = "No outages."
     if outages:
-        summary = f"{len(outages)} outage{'s' if len(outages) > 1 else ''}, the latest on {_when(outages[0].start)}."
+        summary = f"{len(outages)} outage{'s' if len(outages) > 1 else ''}, the latest on {describe_time(outages[0].start)}."
     if losses := len(found) - len(outages):
         summary += f" Packet loss {losses}×."
     ui.label(summary).classes("text-sm")
     rows = [{
-        "When": _span(incident), "ISP": label, "What": "Outage" if incident.state == "down" else "Packet loss",
+        "When": describe_span(incident.start, incident.end), "ISP": label, "What": "Outage" if incident.state == "down" else "Packet loss",
         "Lasted": format_seconds(incident.downtime) if incident.state == "down"
         else f"up to {_length(incident.end - incident.start)}",
         "Worst loss": f"{incident.loss}%" if incident.loss else "—",
@@ -352,7 +345,7 @@ def _console(name: str, console: Console, recent: Console | None, month: Console
                 "text-sm mt-4")
         step = LINE_MINUTES[hours]
         each = {360: " One point per 6 hours.", 1440: " One point per day."}.get(step, "")
-        _heading("Latency", f"Thick line: average. Thin line: highest.{each} Readings up to {_when(newest)}.")
+        _heading("Latency", f"Thick line: average. Thin line: highest.{each} Readings up to {describe_time(newest)}.")
         lines = [Wan(w.key, w.label, thin(w.points, step)) for w in wans] if each else wans
         chart(latency_options(lines, colours, hours, step, now)).classes("w-full h-64")
         _heading("Packet loss and downtime")
@@ -379,7 +372,18 @@ def render_isp_health():
     with ui.row().classes("items-center gap-4"):
         switch = ui.toggle(RANGES, value=24, on_change=lambda: draw()).props('padding="xs sm"')  # five fit on a phone
         refresh = ui.button("Refresh", icon="refresh", on_click=lambda: load()).props("flat")
+        ui.button("Reports", icon="summarize", on_click=lambda: open_reports(state["names"])).props("flat")
+        export = ui.button("Download CSV", icon="download", on_click=lambda: download()).props("flat")
+        export.disable()
     container = ui.column().classes("w-full")
+
+    async def download() -> None:
+        hours = switch.value
+        consoles = state["five"] if hours == 24 else state["hourly"]
+        since = datetime.now(timezone.utc) - timedelta(hours=hours)
+        text = await run.io_bound(as_csv, consoles, state["names"], since)
+        words = RANGES[hours].replace(" ", "-")
+        ui.download.content(text.encode("utf-8-sig"), f"isp-readings-{words}-{datetime.now():%Y-%m-%d}.csv", "text/csv")
 
     def draw() -> None:
         five, hourly = state["five"], state["hourly"]
@@ -403,6 +407,7 @@ def render_isp_health():
     async def load() -> None:
         state["started"] = True
         refresh.disable()
+        export.disable()
         container.clear()
         with container, ui.row().classes("items-center gap-3"):
             ui.spinner(size="lg")
@@ -424,6 +429,7 @@ def render_isp_health():
                 state.update(five=parse(five), hourly=merge(saved, parse(hourly)), names=names, hourly_error=hourly.get("error", ""))
                 if not state["five"] and not state["hourly"]:
                     ui.label("No ISP metrics available.").classes("text-gray-500")
+                export.set_enabled(bool(state["five"] or state["hourly"]))
             draw()
         except Exception as e:
             container.clear()

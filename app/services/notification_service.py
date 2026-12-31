@@ -31,6 +31,7 @@ EVENT_TYPES = [
     "isp_down",
     "isp_recovered",
     "isp_packet_loss",
+    "isp_report",
 ]
 
 
@@ -342,6 +343,7 @@ def get_event_type_label(event_type: str) -> str:
         "isp_down": "ISP Down",
         "isp_recovered": "ISP Recovered",
         "isp_packet_loss": "ISP Packet Loss",
+        "isp_report": "ISP Report",
     }
     return labels.get(event_type, event_type)
 

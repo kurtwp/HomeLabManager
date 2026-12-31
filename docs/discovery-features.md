@@ -61,13 +61,13 @@ A sync runs in the background, so you can leave the page and come back to the re
 - **Hosts** — list all controllers (UDM SE, UCK, etc.) with firmware info
 - **Sites** — all sites across all hosts with device counts
 - **Devices** — all devices across all sites (current + previous locations)
-- **ISP Metrics** — latency, bandwidth, uptime, packet loss per site/WAN
+- **ISP Metrics** — latency, uptime, outages and packet loss for each internet connection, with history, alerts and reports
 
 **ISP Metrics Details:**
 - Loads when you open the tab; **Refresh** fetches the readings again
 - **24 hours / 7 days / 30 days / 90 days / 1 year** sets the range of the charts. 24 hours uses 5-minute readings (`/v1/isp-metrics/5m`), the others hourly ones (`/v1/isp-metrics/1h`), which can run a few hours behind
 - Shows the latest reading per ISP: latency, uptime, packet loss and downtime. Plan download and upload are the speeds UniFi has on file for the connection, not a speed test
-- **Uptime** table: uptime, outages, longest outage and total downtime per ISP over 24 hours, 7 days and 30 days. Time without data is listed, not counted
+- **Uptime** table: uptime, outages, longest outage and total downtime per ISP over 24 hours, 7 days and 30 days, plus 90 days and 1 year once there is enough history. Time without data is listed, not counted
 - **ISP comparison**, for consoles with two or more connections: latency, hours with packet loss, and whether all connections went down together
 - **Latency** chart: average (thick line) and highest (thin line) per ISP. A break in the line means no readings
 - **Packet loss and downtime** strip: each cell shows the worst reading in its time span
@@ -76,7 +76,10 @@ A sync runs in the background, so you can leave the page and come back to the re
 - Times are in the server's time zone
 - **Saved history**: UniFi keeps about 30 days, so the app saves the hourly readings every hour and keeps them for 2 years. 90 days and 1 year fill in as history builds up. After you change ISP on a port, the tab shows only the new ISP's history
 - Supports multiple WANs (wan, wan2) if configured
-- Expandable table with every reading in the range, newest first
+- Expandable table with the readings in the range, newest first (the last 30 days for the longer ranges)
+- **Download CSV**: every reading in the range that is showing, for a spreadsheet or to show your ISP
+- **Reports**: a summary of any of the last 12 weeks or months: uptime and how it compares with the period before, outages, downtime, average latency and hours with packet loss. **Send now** sends it to your notification channels. **Send automatically** does so every week, every month or both (off by default): weekly on Mondays and monthly on the 1st, from 08:00. Reports use saved history, so the first ones may cover only part of a period
+- **Alerts** when a connection goes down, recovers, or loses 5% or more of its packets for 15 minutes. See [Notifications](notifications)
 - Requires: UniFi OS 5.0.3+, Network App 8.3.32+
 
 ---

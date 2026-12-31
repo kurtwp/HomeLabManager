@@ -67,12 +67,12 @@ def parse(payload: dict) -> list[Console]:
         found = [wans[key] for key in sorted(wans)]
         for wan in found:
             wan.isp = wan.label
-        _tell_apart(found)
+        tell_apart(found)
         consoles.append(Console(entry.get("hostId") or "", found))
     return consoles
 
 
-def _tell_apart(wans: list[Wan]) -> None:
+def tell_apart(wans: list[Wan]) -> None:
     """Name the port when two connections have the same ISP."""
     shared = {isp for isp, count in Counter(w.isp for w in wans).items() if count > 1}
     for wan in wans:
@@ -88,7 +88,7 @@ def merge(saved: list[Console], live: list[Console]) -> list[Console]:
             for wan in sorted(console.wans, key=lambda w: w.points[-1].time):
                 current[wan.key] = Wan(wan.key, wan.isp, wan.points, wan.isp)
             wans = [current[key] for key in sorted(current)]
-            _tell_apart(wans)
+            tell_apart(wans)
             consoles.append(Console(console.host_id, wans))
         return consoles
     kept = {(c.host_id, w.key, w.isp): w.points for c in saved for w in c.wans}
@@ -153,6 +153,17 @@ def trouble_by_hour(points: list[Point]) -> dict[tuple[int, int], Counter]:
             local = point.time.astimezone()
             found.setdefault((local.weekday(), local.hour), Counter())[point.state] += 1
     return found
+
+
+def describe_time(time: datetime) -> str:
+    return time.astimezone().strftime("%a %b %d, %H:%M")
+
+
+def describe_span(start: datetime, end: datetime) -> str:
+    start, end = start.astimezone(), end.astimezone()
+    if start.date() == end.date():
+        return f"{describe_time(start)}–{end:%H:%M}"
+    return f"{describe_time(start)} – {describe_time(end)}"
 
 
 def format_seconds(seconds: float | None) -> str:
@@ -238,7 +249,7 @@ def find_outages(readings: list[Reading]) -> list[Incident]:
     return find_incidents(readings, ("down",))
 
 
-def score(readings: list[Reading], hours: int, now: datetime) -> Score:
+def score(readings: list[Reading], hours: float, now: datetime) -> Score:
     start = now - timedelta(hours=hours)
     known = [r for r in readings if r.point.time >= start and r.point.downtime is not None]
     covered = sum(r.minutes * 60 for r in known)

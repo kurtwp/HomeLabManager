@@ -95,6 +95,11 @@ from app.services.isp_alerts import check_isps
 scheduler.add_job(check_isps, "interval", minutes=5, id="isp_alerts", replace_existing=True,
                   next_run_time=datetime.now().astimezone() + timedelta(minutes=2))
 
+# Send the weekly and monthly ISP reports that are due
+from app.services.isp_reports import send_due_reports
+scheduler.add_job(send_due_reports, "interval", hours=1, id="isp_reports", replace_existing=True,
+                  next_run_time=datetime.now().astimezone() + timedelta(minutes=3))
+
 # Move old ping results to the archive every night, if the Uptime page says to
 from app.services.retention_service import archive_old_pings
 scheduler.add_job(archive_old_pings, "cron", hour=3, minute=30, id="ping_archive", replace_existing=True,

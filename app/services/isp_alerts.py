@@ -163,14 +163,6 @@ def send_due(session: Session, now: datetime, names) -> None:
         session.commit()
 
 
-def _host_names() -> dict[str, str]:
-    try:
-        hosts = site_manager_service.fetch_hosts()
-    except Exception:
-        return {}  # an alert with an ID is better than none
-    return {h.get("id"): (h.get("reportedState") or {}).get("hostname") for h in hosts}
-
-
 def check_isps() -> None:
     """Called by the scheduler every 5 minutes."""
     if not site_manager_service.is_configured():
@@ -182,4 +174,4 @@ def check_isps() -> None:
             logger.warning("ISP check skipped: %s", payload["error"])
         else:
             record(session, parse(payload), now)
-        send_due(session, now, _host_names)
+        send_due(session, now, site_manager_service.host_names)

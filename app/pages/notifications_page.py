@@ -169,6 +169,10 @@ NOTIFY_PUSHOVER_USER=your_user_key""", language="bash").classes("w-full")
                 ("🔍 Scan Complete", "When a scheduled scan finishes", "Low"),
                 ("🔒 SSL Check Failed", "When an SSL certificate check encounters an error", "High"),
                 ("🌐 Domain Check Failed", "When a domain WHOIS lookup fails", "Normal"),
+                ("🔴 ISP Down", "When an internet connection has downtime, or a console stops reporting", "High"),
+                ("🟢 ISP Recovered", "When the connection works again, with the total downtime", "Normal"),
+                ("🟠 ISP Packet Loss", "When 5% or more of packets are lost for 15 minutes", "Normal"),
+                ("📊 ISP Report", "Weekly or monthly, if switched on under Site Manager → ISP Metrics → Reports", "Low"),
             ]
 
             columns = [

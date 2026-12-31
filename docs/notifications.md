@@ -110,6 +110,7 @@ NOTIFY_TELEGRAM_CHAT_ID=your_chat_id
 | 🔴 ISP Down | High | An internet connection had downtime, or a console has sent UniFi nothing for 30 minutes while another one has |
 | 🟢 ISP Recovered | Normal | The connection had two clean readings in a row. Includes the total downtime |
 | 🟠 ISP Packet Loss | Normal | 5% or more of packets lost for 15 minutes |
+| 📊 ISP Report | Low | Weekly or monthly, if you switch it on under Site Manager → ISP Metrics → **Reports** |
 | 🔒 Certificate expiring | Normal (High at 7 days or less) | A certificate enters its alert days |
 | 🌐 Domain expiring | Normal (High at 7 days or less) | A domain enters its alert days |
 
@@ -158,8 +159,9 @@ This helps troubleshoot delivery issues without checking external services.
 5. The **SSL checker** runs every 12 hours and verifies certificate validity
 6. The **domain checker** runs daily and verifies WHOIS expiry dates
 7. The **ISP check** runs every 5 minutes on UniFi's 5-minute readings (needs `UNIFI_CLOUD_API_KEY`), so an alert arrives 5 to 15 minutes after the problem starts. If no channel can deliver it, for example because this server's own internet is down, it is tried again for a day
-8. Per-event preferences are checked before sending
-9. All notifications are logged to the database regardless of delivery success
+8. **ISP reports** that are due are sent from 08:00. One that can't be delivered is tried again for 3 days
+9. Per-event preferences are checked before sending
+10. All notifications are logged to the database regardless of delivery success
 
 ## Tips
 
