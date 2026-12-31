@@ -154,9 +154,9 @@ def test_five_minute_readings_fill_the_hours_not_published_yet():
 
 def test_down_together():
     up, down = readings(60, reading(120), reading(60)), readings(60, reading(120, downtime=5), reading(60))
-    assert "No connection went down" in page._together({"A": up, "B": up})
-    assert "A went down, but never all" in page._together({"A": down, "B": up})
-    assert "in the same reading 1×" in page._together({"A": down, "B": down})
+    assert "No connection went down" in page._together({"A": up, "B": up}, "in the last 30 days")
+    assert "A went down, but never all" in page._together({"A": down, "B": up}, "in the last 30 days")
+    assert "in the same reading 1×" in page._together({"A": down, "B": down}, "in the last 30 days")
 
 
 # --- Incident log ---
@@ -363,7 +363,7 @@ def test_the_scorecard_and_comparison(monkeypatch):
     now = datetime.now(timezone.utc)
 
     async def steps(user):
-        await user.should_see("Spectrum went down, but never all connections at once in the last 30 days.")
+        await user.should_see("Spectrum went down, but never all connections at once in the last 24 hours.")
         uptime, comparison = [t.rows for t in user.find(kind=ui.table).elements if t.rows and
                               ("Range" in t.rows[0] or "Measure" in t.rows[0])]
         if "Measure" in uptime[0]:
@@ -373,6 +373,45 @@ def test_the_scorecard_and_comparison(monkeypatch):
         assert comparison[0] == {"id": 0, "Measure": "Average latency", "Google Fiber": "6.0 ms", "Spectrum": "17.0 ms"}
 
     open_tab(monkeypatch, two_isps(now), two_isps(now), steps)
+
+
+def test_the_comparison_follows_the_range(monkeypatch):
+    now = datetime.now(timezone.utc)
+
+    def both(minutes_ago, **spectrum):
+        period = reading(minutes_ago, now=now)
+        period["data"] |= reading(minutes_ago, now=now, wan="wan2", isp="Spectrum", **spectrum)["data"]
+        return period
+
+    day = 60 * 24
+    five = payload(both(10, packetLoss=2), both(5, packetLoss=2))
+    hourly = payload(both(day * 200, packetLoss=1), both(day * 60, downtime=60), both(day * 20, packetLoss=1),
+                     both(day * 3, packetLoss=1), both(240))
+    start = (now - timedelta(days=200)).astimezone()
+
+    async def steps(user):
+        [switch] = user.find(kind=ui.toggle).elements
+        for hours, lossy, words in [
+            (24, 2, "No connection went down in the last 24 hours."),
+            (168, 1, "No connection went down in the last 7 days."),
+            (720, 2, "No connection went down in the last 30 days."),
+            (2160, 2, "Spectrum went down, but never all connections at once since "),
+            (8760, 3, f"Spectrum went down, but never all connections at once since {start:%b %d, %Y}."),
+        ]:
+            switch.value = hours
+            await asyncio.sleep(0.1)
+            await user.should_see(words)
+            [rows] = [t.rows for t in user.find(kind=ui.table).elements if t.rows and "Measure" in t.rows[0]]
+            assert (rows[2]["Google Fiber"], rows[2]["Spectrum"]) == (0, lossy)
+            assert rows[2]["Measure"].startswith("5-minute" if hours == 24 else "Hours")
+
+    open_tab(monkeypatch, five, hourly, steps)
+
+
+def test_a_full_long_range_is_named_and_a_short_history_gives_its_start():
+    assert page._period(NOW - timedelta(days=90), 2160, NOW) == "in the last 90 days"
+    assert page._period(NOW - timedelta(days=365), 8760, NOW) == "in the last year"
+    assert page._period(NOW - timedelta(days=30), 2160, NOW).startswith("since Dec 01, 2026")
 
 
 def test_one_connection_has_a_scorecard_but_no_comparison(monkeypatch):
