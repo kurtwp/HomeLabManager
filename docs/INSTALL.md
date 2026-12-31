@@ -210,6 +210,10 @@ sudo systemctl restart homeipmanager
 
 Run `git pull` without `sudo`, because the folder belongs to your user. New database tables are created when the app starts.
 
+The running version is at the bottom of the side menu and on the Settings page. If it says **Restart to finish updating**, the new code is there but the app hasn't been restarted yet.
+
+**Settings → Check for updates every week** tells you when a new release is out. It is off by default, because it asks GitHub. It never installs anything.
+
 ---
 
 ## Backup

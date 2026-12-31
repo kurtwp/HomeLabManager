@@ -165,6 +165,8 @@ A UI-based editor for the `.env` configuration file at `/settings`. Eliminates t
 
 ### How It Works
 
+The **Version** card at the top shows what is running, whether a restart is due after an update, and whether a newer release is out. Checking GitHub for releases every week is off by default; **Check now** asks once. These apply at once, without **Save Settings**.
+
 The Settings page reads the current `.env` file and presents all configuration options as a form. When you save, it writes the values back to `.env` while preserving comments and formatting.
 
 A restart is required for most changes to take effect (the app reads `.env` at startup).

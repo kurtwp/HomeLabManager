@@ -145,6 +145,7 @@ flowchart LR
 - A knowledge base for how-tos, troubleshooting and runbooks
 - Tags, global search (Ctrl+K / Cmd+K) and a full change history
 - CSV import and export, backup and restore
+- The running version, a restart reminder after updates, and an optional weekly check for new releases
 - Admin and viewer roles, bcrypt passwords, lockout after failed logins
 - Light, Slate (default) and Dark themes
 

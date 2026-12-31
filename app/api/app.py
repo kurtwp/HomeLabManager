@@ -11,11 +11,12 @@ from app.api.monitors import router as monitors_router
 from app.api.networks import router as networks_router
 from app.api.search import router as search_router
 from app.api.tags import router as tags_router
+from app.services.version import RUNNING
 
 api = FastAPI(
     title="Home Lab Manager API",
     description="REST API for the Home Lab Manager — IPAM, device inventory, monitoring, and more.",
-    version="1.0.0",
+    version=RUNNING.release.removeprefix("v"),
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url="/openapi.json",

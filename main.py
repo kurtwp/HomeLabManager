@@ -100,6 +100,11 @@ from app.services.isp_reports import send_due_reports
 scheduler.add_job(send_due_reports, "interval", hours=1, id="isp_reports", replace_existing=True,
                   next_run_time=datetime.now().astimezone() + timedelta(minutes=3))
 
+# Look for a newer release once a week, if Settings says to
+from app.services.version import weekly_check
+scheduler.add_job(weekly_check, "interval", hours=6, id="update_check", replace_existing=True,
+                  next_run_time=datetime.now().astimezone() + timedelta(minutes=4))
+
 # Move old ping results to the archive every night, if the Uptime page says to
 from app.services.retention_service import archive_old_pings
 scheduler.add_job(archive_old_pings, "cron", hour=3, minute=30, id="ping_archive", replace_existing=True,

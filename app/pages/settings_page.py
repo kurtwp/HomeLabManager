@@ -5,6 +5,7 @@ from pathlib import Path
 
 from nicegui import ui
 
+from app.pages.about import about_card
 from app.pages.layout import page_layout
 from app.services.permissions import admin_only, can_write
 
@@ -158,6 +159,7 @@ def render_settings():
             ).classes("text-sm text-blue")
 
         ui.separator()
+        about_card()
 
         # Build form inputs
         field_inputs: dict[str, any] = {}
