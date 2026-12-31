@@ -111,6 +111,53 @@ def test_downtime_reads_as_a_length_of_time(seconds, text):
     assert isp_health.format_seconds(seconds) == text
 
 
+# --- Scorecard ---
+
+def readings(minutes, *periods):
+    return [isp_health.Reading(p, minutes) for p in points(*periods)]
+
+
+def test_uptime_comes_from_seconds_and_never_rounds_up_to_100():
+    result = isp_health.score(readings(60, *[reading(60 * h, downtime=1 if h == 3 else 0) for h in range(1, 25)]), 24, NOW)
+    assert (result.uptime, result.downtime, result.missing) == (99.99, 1, 0)
+
+
+def test_back_to_back_downtime_is_one_outage():
+    result = isp_health.score(
+        readings(60, reading(300, downtime=642), reading(240, downtime=970), reading(180), reading(120, downtime=9)), 24, NOW)
+    assert [o.downtime for o in result.outages] == [1612, 9]
+    assert result.longest == 1612
+
+
+def test_downtime_on_both_sides_of_a_gap_is_two_outages():
+    assert len(isp_health.find_outages(readings(5, reading(30, downtime=9), reading(10, downtime=9)))) == 2
+
+
+def test_time_without_readings_is_missing_not_up():
+    result = isp_health.score(readings(60, reading(60), reading(120, downtime=None)), 24, NOW)
+    assert (result.uptime, result.missing) == (100, 23 * 3600)
+    assert isp_health.score([], 24, NOW).uptime is None
+
+
+def test_the_part_hour_at_the_start_of_the_range_is_not_missing():
+    now = NOW + timedelta(minutes=20)  # hourly readings start on the hour, the range at 13:20
+    hourly = [isp_health.Reading(p, 60) for p in points(*[reading(60 * h) for h in range(1, 25)])]
+    assert isp_health.score(hourly, 24, now).missing == 20 * 60
+
+
+def test_five_minute_readings_fill_the_hours_not_published_yet():
+    combined = isp_health.combine(points(reading(240), reading(180)), points(reading(125), reading(120), reading(5, downtime=60)))
+    assert [r.minutes for r in combined] == [60, 60, 5, 5]
+    assert isp_health.score(combined, 24, NOW).downtime == 60
+
+
+def test_backup_check():
+    up, down = readings(60, reading(120), reading(60)), readings(60, reading(120, downtime=5), reading(60))
+    assert "no connection went down" in page._backup_check({"A": up, "B": up})
+    assert "A went down, but never all" in page._backup_check({"A": down, "B": up})
+    assert "in the same reading 1×" in page._backup_check({"A": down, "B": down})
+
+
 # --- Charts ---
 
 def test_a_missing_reading_breaks_the_line():
@@ -206,3 +253,36 @@ def test_a_console_without_recent_readings_says_so(monkeypatch):
         await user.should_see("No readings in this range.")
 
     open_tab(monkeypatch, payload(reading(60 * 72, now=now)), {"data": []}, steps)
+
+
+def two_isps(now):
+    period = reading(60, now=now, avgLatency=6)
+    period["data"] |= reading(60, now=now, wan="wan2", isp="Spectrum", avgLatency=17, downtime=36)["data"]
+    return payload(period)
+
+
+def test_the_scorecard_and_comparison(monkeypatch):
+    now = datetime.now(timezone.utc)
+
+    async def steps(user):
+        await user.should_see("Spectrum went down, but never all connections at once.")
+        uptime, comparison = [t.rows for t in user.find(kind=ui.table).elements if t.rows and
+                              ("Range" in t.rows[0] or "Measure" in t.rows[0])]
+        if "Measure" in uptime[0]:
+            uptime, comparison = comparison, uptime
+        assert [(r["ISP"], r["Range"], r["Uptime"]) for r in uptime if r["Range"] == "30 days"] == [
+            ("Google Fiber", "30 days", "100%"), ("Spectrum", "30 days", "99%")]
+        assert comparison[0] == {"id": 0, "Measure": "Average latency", "Google Fiber": "6.0 ms", "Spectrum": "17.0 ms"}
+
+    open_tab(monkeypatch, two_isps(now), two_isps(now), steps)
+
+
+def test_one_connection_has_a_scorecard_but_no_comparison(monkeypatch):
+    now = datetime.now(timezone.utc)
+
+    async def steps(user):
+        await user.should_see("Time without data is not counted as up or down.")
+        await user.should_not_see("ISP comparison")
+
+    data = payload(reading(60, now=now))
+    open_tab(monkeypatch, data, data, steps)
