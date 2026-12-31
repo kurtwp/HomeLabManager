@@ -1,6 +1,6 @@
 """Uptime Monitoring page — manage monitored hosts and view status."""
 
-from nicegui import ui
+from nicegui import run, ui
 
 from app.database.db import get_session_direct as get_session
 from app.services.uptime_service import (
@@ -12,7 +12,61 @@ from app.services.uptime_service import (
 )
 from app.services.oui_service import lookup_manufacturer
 from app.pages.layout import page_layout
-from app.services.permissions import admin_only
+from app.services.permissions import admin_only, can_write
+from app.services.retention_service import KEEP_OPTIONS, count_older, get_keep_days, last_result, set_keep_days
+
+
+def _retention(session) -> None:
+    """How long ping results stay in the database. Archiving happens at night, not here."""
+    saved = {"days": get_keep_days(session)}
+
+    def explain() -> str:
+        if not saved["days"]:
+            return "Nothing is archived."
+        return f"Results older than {KEEP_OPTIONS[saved['days']]} move to the archive every night at 03:30."
+
+    @admin_only
+    def save(days: int) -> None:
+        with get_session() as own:
+            set_keep_days(own, days)
+        saved["days"] = days
+        note.set_text(explain())
+        ui.notify("Saved", type="positive")
+
+    async def changed() -> None:
+        days = choice.value
+        if days == saved["days"]:
+            return
+        if not can_write():
+            choice.value = saved["days"]
+            return
+        old = await run.io_bound(count_older, days)
+        if old:
+            with ui.dialog() as dialog, ui.card():
+                ui.label(f"Keep {KEEP_OPTIONS[days]} in the database?").classes("text-lg font-semibold")
+                ui.label(f"{old:,} older results will move from the database to zipped files in the archive folder "
+                         "tonight at 03:30, and older ones every night after that. They can't be moved back.").classes("text-sm")
+                ui.label("You can still see them under History on each monitor's page.").classes("text-sm")
+                with ui.row().classes("justify-end gap-2 mt-3"):
+                    ui.button("Not now", on_click=lambda: dialog.submit(False)).props("flat")
+                    ui.button("Archive older results", on_click=lambda: dialog.submit(True)).props("color=primary")
+            agreed = await dialog
+            dialog.delete()
+            if not agreed:
+                choice.value = saved["days"]
+                return
+        save(days)
+
+    with ui.card().classes("w-full mt-6"):
+        with ui.row().classes("items-center gap-4"):
+            choice = ui.select(KEEP_OPTIONS, value=saved["days"], label="Keep in the database for",
+                               on_change=changed).classes("w-48")
+            choice.set_enabled(can_write())
+            note = ui.label(explain()).classes("text-sm text-gray-500")
+        ui.label("Ping and port monitor results. Archived ones stay visible under History on each monitor's page.").classes(
+            "text-xs text-gray-500")
+        if result := last_result(session):
+            ui.label(result).classes(f"text-xs {'text-red' if 'stopped after' in result else 'text-gray-500'}")
 
 
 def render_uptime():
@@ -215,6 +269,7 @@ def render_uptime():
             dlg.open()
 
         refresh_monitors()
+        _retention(session)
 
     # Add host dialog (ping only)
     with ui.dialog() as add_dialog, ui.card().classes("w-[450px]"):

@@ -1,7 +1,9 @@
 """Backup and restore service — SQLite database file operations."""
 
 import shutil
+import sqlite3
 import os
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -138,6 +140,32 @@ def delete_backup(backup_filename: str) -> bool:
             wal_path.unlink()
         return True
     return False
+
+
+def reclaimable_bytes() -> int:
+    """Space inside the database file that compacting would give back."""
+    db_path = _get_db_path()
+    if not db_path.exists():
+        return 0
+    with closing(sqlite3.connect(db_path, timeout=30)) as connection:
+        [free] = connection.execute("PRAGMA freelist_count").fetchone()
+        [page] = connection.execute("PRAGMA page_size").fetchone()
+    return free * page
+
+
+def compact_database() -> str:
+    """Rebuild the database file without its unused space. Check permissions before calling."""
+    db_path = _get_db_path()
+    before = db_path.stat().st_size
+    if shutil.disk_usage(db_path.resolve().parent).free < before * 2:
+        raise RuntimeError(f"needs {before * 2 / 1024 ** 2:.0f} MB of free disk space")
+    with closing(sqlite3.connect(db_path, timeout=60, isolation_level=None)) as connection:
+        connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # recent changes count towards the size before
+        before = db_path.stat().st_size
+        connection.execute("VACUUM")
+        connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    after = db_path.stat().st_size
+    return f"Database compacted: {before / 1024 ** 2:.0f} MB → {after / 1024 ** 2:.0f} MB"
 
 
 def get_db_size() -> int:
