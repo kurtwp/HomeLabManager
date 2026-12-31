@@ -4,6 +4,8 @@ The home page lists what needs you, shows how full each network is, and shows wh
 
 The side menu lists the sections of the app. The pages in a section are tabs along the top, so **IPAM → Networks** in these topics means **IPAM** in the menu, then the **Networks** tab.
 
+For a dashboard to leave open on a second monitor, see the Monitoring Wall topic.
+
 The page reads only what is already saved, so it opens quickly. It does not scan anything by itself. It redraws every 60 seconds.
 
 ## The top of the page

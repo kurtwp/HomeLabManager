@@ -9,6 +9,7 @@ Open **Monitoring** in the side menu. Its pages are tabs along the top; the Firm
 | Item | Route | Purpose |
 |------|-------|---------|
 | Uptime Monitor | `/uptime` | Ping (ICMP) monitoring of host reachability |
+| Monitoring Wall | `/wall` | Read-only dashboard for a second monitor (see the Monitoring Wall topic) |
 | Port Monitor | `/port-monitor` | TCP port monitoring of service availability |
 | SSL Certificates | `/ssl-tracker` | Monitor TLS certificate expiry dates |
 | Domain Tracker | `/domain-tracker` | Monitor domain registration expiry dates |

@@ -47,6 +47,7 @@ NAVIGATION = [
     ]),
     ("Monitoring", "monitor_heart", [
         ("/uptime", "timeline", "Uptime Monitor"),
+        ("/wall", "tv", "Monitoring Wall"),
         ("/port-monitor", "cable", "Port Monitor"),
         ("/ssl-tracker", "verified_user", "SSL Certificates"),
         ("/domain-tracker", "public", "Domain Tracker"),

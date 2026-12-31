@@ -265,6 +265,12 @@ def site_manager_page():
     render_site_manager()
 
 
+@ui.page("/wall")
+def wall_page(view: str = ""):
+    from app.pages.wall import render_wall
+    render_wall(view)
+
+
 @ui.page("/uptime")
 def uptime_page():
     render_uptime()
