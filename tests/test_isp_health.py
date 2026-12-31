@@ -237,6 +237,18 @@ def test_the_tab_loads_by_itself_and_shows_the_newest_reading(monkeypatch):
     assert open_tab(monkeypatch, data, data, steps, hosts) == [False, False]
 
 
+def test_speeds_are_labelled_as_plan_speeds(monkeypatch):
+    now = datetime.now(timezone.utc)
+
+    async def steps(user):
+        await user.should_see("Plan download")
+        await user.should_see("400 Mbps")
+        await user.should_see("not a speed test")
+
+    data = payload(reading(5, now=now, download_kbps=400000, upload_kbps=10000))
+    open_tab(monkeypatch, data, data, steps)
+
+
 def test_no_metrics(monkeypatch):
     async def steps(user):
         await user.should_see("No ISP metrics available.")
