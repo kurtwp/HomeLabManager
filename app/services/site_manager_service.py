@@ -134,18 +134,32 @@ def fetch_devices() -> tuple[list[dict], list[dict]]:
         return current_devices, old_devices
 
 
-def fetch_isp_metrics() -> dict:
-    """Fetch ISP health metrics. Uses /v1/isp-metrics/{type} endpoint."""
-    # type = "5m" for 5-minute intervals or "1h" for hourly
+def fetch_isp_metrics(interval: str = "5m") -> dict:
+    """Fetch ISP metrics at "5m" or "1h" intervals.
+
+    Returns UniFi's answer, or ``{"error": reason, "unsupported": bool}``.
+    """
     try:
         r = httpx.get(
-            "https://api.ui.com/v1/isp-metrics/5m",
+            f"{SITE_MANAGER_BASE_URL}/isp-metrics/{interval}",
             headers=CLOUD_HEADERS,
             timeout=15.0,
         )
         if r.status_code == 200:
             return r.json()
-    except Exception:
-        pass
+    except httpx.TimeoutException:
+        return {"error": "api.ui.com took too long to answer.", "unsupported": False}
+    except httpx.TransportError:
+        return {"error": "Cannot reach api.ui.com.", "unsupported": False}
+    except ValueError:
+        return {"error": "api.ui.com sent an answer that isn't JSON.", "unsupported": False}
 
-    return {"error": "ISP metrics endpoint not available. This feature may require EA access or a specific firmware version."}
+    reasons = {
+        401: "api.ui.com rejected the API key. Check UNIFI_CLOUD_API_KEY in .env, then restart the app.",
+        404: "The ISP metrics endpoint is not available for this account or firmware version.",
+        429: "UniFi says too many requests were made. Wait a few minutes and refresh.",
+    }
+    return {
+        "error": reasons.get(r.status_code, f"api.ui.com answered with HTTP {r.status_code}."),
+        "unsupported": r.status_code == 404,
+    }

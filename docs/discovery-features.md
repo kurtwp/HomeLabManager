@@ -64,10 +64,15 @@ A sync runs in the background, so you can leave the page and come back to the re
 - **ISP Metrics** — latency, bandwidth, uptime, packet loss per site/WAN
 
 **ISP Metrics Details:**
-- Endpoint: `GET /v1/isp-metrics/5m` (5-minute intervals) or `/v1/isp-metrics/1h` (hourly)
-- Shows per-site: ISP name, avg latency, download/upload speed, uptime %, packet loss
+- Loads when you open the tab; **Refresh** fetches the readings again
+- **24 hours / 7 days / 30 days** sets the range of the charts. 24 hours uses 5-minute readings (`/v1/isp-metrics/5m`), the others hourly ones (`/v1/isp-metrics/1h`), which can run a few hours behind
+- Shows the latest reading per ISP: latency, download/upload speed, uptime, packet loss and downtime
+- **Latency** chart: average (thick line) and highest (thin line) per ISP. A break in the line means no readings
+- **Packet loss and downtime** strip: each cell shows the worst reading in its time span
+- **When … has trouble**: weekdays and hours with packet loss or downtime over the last 30 days
+- Times are in the server's time zone. Nothing is saved, so history goes back about 30 days
 - Supports multiple WANs (wan, wan2) if configured
-- Expandable history table with all data points
+- Expandable table with every reading in the range, newest first
 - Requires: UniFi OS 5.0.3+, Network App 8.3.32+
 
 ---

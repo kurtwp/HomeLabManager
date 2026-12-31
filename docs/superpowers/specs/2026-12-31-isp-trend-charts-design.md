@@ -14,7 +14,7 @@
   advice only shows when the endpoint is missing (404).
 - One 24 hours / 7 days / 30 days switch above all charts.
 - Per console: a latency chart (average and highest per ISP), a strip per ISP coloured clear /
-  packet loss / down / no reading, and a weekday-by-hour heatmap of hours with loss or downtime
+  packet loss / down / no data, and a weekday-by-hour heatmap of hours with loss or downtime
   over 30 days. The heatmap leaves out latency, which is too steady to show a pattern.
 - Times are in the server's time zone, on every chart and table.
 
@@ -22,7 +22,7 @@
 
 - 24 hours uses 5-minute readings; 7 and 30 days use hourly ones. If the hourly call fails, the
   24-hour view still works.
-- Missing readings break the line and show as "no reading", never as healthy.
+- Missing readings break the line and show as "no data", never as healthy.
 - A colour belongs to an ISP, and is the same on every console.
 
 ## Approaches
