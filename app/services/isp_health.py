@@ -3,6 +3,7 @@
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from math import floor
 
 
 @dataclass
@@ -115,3 +116,77 @@ def format_seconds(seconds: float | None) -> str:
         return f"{rest} s"
     hours, minutes = divmod(minutes, 60)
     return f"{hours} h {minutes} min" if hours else f"{minutes} min {rest} s"
+
+
+# --- Scorecard ---
+
+@dataclass
+class Reading:
+    """A point and the length of time it covers."""
+    point: Point
+    minutes: int
+
+    @property
+    def end(self) -> datetime:
+        return self.point.time + timedelta(minutes=self.minutes)
+
+
+@dataclass
+class Outage:
+    start: datetime  # start of the first reading with downtime
+    end: datetime  # end of the last one
+    downtime: float  # seconds
+
+
+@dataclass
+class Score:
+    uptime: float | None  # percent, None without readings
+    outages: list[Outage]
+    downtime: float  # seconds
+    missing: float  # seconds without readings
+
+    @property
+    def longest(self) -> float:
+        return max((o.downtime for o in self.outages), default=0)
+
+
+def combine(hourly: list[Point], five: list[Point]) -> list[Reading]:
+    """Hourly readings, then 5-minute ones for the hours that aren't published yet."""
+    readings = [Reading(p, 60) for p in hourly]
+    published = readings[-1].end if readings else None
+    return readings + [Reading(p, 5) for p in five if not published or p.time >= published]
+
+
+def find_outages(readings: list[Reading]) -> list[Outage]:
+    """Back-to-back readings with downtime count as one outage."""
+    found: list[Outage] = []
+    for reading in readings:
+        if not reading.point.downtime:
+            continue
+        if found and found[-1].end == reading.point.time:
+            found[-1].end = reading.end
+            found[-1].downtime += reading.point.downtime
+        else:
+            found.append(Outage(reading.point.time, reading.end, reading.point.downtime))
+    return found
+
+
+def score(readings: list[Reading], hours: int, now: datetime) -> Score:
+    start = now - timedelta(hours=hours)
+    known = [r for r in readings if r.point.time >= start and r.point.downtime is not None]
+    covered = sum(r.minutes * 60 for r in known)
+    downtime = sum(r.point.downtime for r in known)
+    uptime = None
+    if covered:
+        # Rounded down, so any downtime keeps it below 100
+        uptime = max(0, floor((1 - downtime / covered) * 10000) / 100)
+    # Count from the first whole reading: the one the range starts in the middle of isn't missing.
+    size = known[0].minutes * 60 if known else 1
+    first = -(-start.timestamp() // size) * size
+    return Score(uptime, find_outages(known), downtime, max(0, now.timestamp() - first - covered))
+
+
+def down_together(connections: list[list[Reading]]) -> int:
+    """How many readings had every connection down."""
+    down = [{r.point.time for r in readings if r.point.downtime} for readings in connections]
+    return len(set.intersection(*down)) if down else 0

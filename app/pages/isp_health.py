@@ -8,7 +8,8 @@ from nicegui import run, ui
 
 from app.pages.theme import chart
 from app.services.isp_health import (
-    Console, Point, Wan, format_seconds, parse, strip, trouble_by_hour, within,
+    Console, Point, Reading, Wan, combine, down_together, format_seconds, parse, score, strip,
+    trouble_by_hour, within,
 )
 from app.services.site_manager_service import fetch_devices, fetch_hosts, fetch_isp_metrics
 
@@ -168,6 +169,70 @@ def _history(wans: list[Wan]) -> None:
             "w-full").props("flat bordered dense")
 
 
+def _table(names: list[str], rows: list[dict], left: tuple[str, ...]) -> None:
+    columns = [{"name": n, "label": n, "field": n, "align": "left" if n in left else "right"} for n in names]
+    ui.table(columns=columns, rows=[{"id": i, **row} for i, row in enumerate(rows)], row_key="id").classes(
+        "w-full").props("flat bordered dense wrap-cells")
+
+
+def _missing(seconds: float) -> str:
+    """Time without data. The newest reading is always a few minutes old, so ignore under an hour."""
+    return "none" if seconds < 3600 else f"{int(seconds // 3600)} h"
+
+
+def _scorecard(recent: Console | None, month: Console | None, now: datetime) -> None:
+    """Uptime for each connection, and how they compare. Not affected by the range switch."""
+    five = {w.key: w for w in recent.wans} if recent else {}
+    hourly = {w.key: w for w in month.wans} if month else {}
+    connections: dict[str, list[Reading]] = {}
+    rows = []
+    for key in sorted({*five, *hourly}):
+        label = (hourly.get(key) or five[key]).label
+        day = [Reading(p, 5) for p in five[key].points] if key in five else []
+        long = combine(within(hourly[key].points, 720, now), five[key].points if key in five else []) \
+            if key in hourly else []
+        connections[label] = long
+        for hours, words in RANGES.items():
+            readings = day if hours == 24 else long
+            if not readings:
+                continue
+            result = score(readings, hours, now)
+            rows.append({
+                "ISP": label, "Range": words, "Uptime": "—" if result.uptime is None else f"{result.uptime:g}%", "Outages": len(result.outages),
+                "Longest": format_seconds(result.longest), "Downtime": format_seconds(result.downtime),
+                "No data": _missing(result.missing),
+            })
+    if not rows:
+        return
+    _heading("Uptime", "Time without data is not counted as up or down.")
+    _table(["ISP", "Range", "Uptime", "Outages", "Longest", "Downtime", "No data"], rows, ("ISP", "Range"))
+
+    if len(connections) < 2 or not all(connections.values()):
+        return
+    _heading("ISP comparison", "Last 30 days.")
+    measures = {"Average latency": {}, "Highest latency": {}, "Hours with packet loss": {}}
+    for wan in month.wans:
+        points = within(wan.points, 720, now)
+        averages = [p.latency for p in points if p.latency is not None]
+        highest = [p.max_latency for p in points if p.max_latency is not None]
+        measures["Average latency"][wan.label] = f"{sum(averages) / len(averages):.1f} ms" if averages else "—"
+        measures["Highest latency"][wan.label] = _unit(max(highest, default=None), " ms")
+        measures["Hours with packet loss"][wan.label] = sum(bool(p.loss) for p in points)
+    _table(["Measure", *connections], [{"Measure": name, **values} for name, values in measures.items()], ("Measure",))
+    ui.label(_backup_check(connections)).classes("text-sm mt-2")
+
+
+def _backup_check(connections: dict[str, list[Reading]]) -> str:
+    down = [label for label, readings in connections.items() if any(r.point.downtime for r in readings)]
+    if not down:
+        return "Backup check: no connection went down, so there was no outage to test the backup."
+    together = down_together(list(connections.values()))
+    if together:
+        return (f"Backup check: all connections had downtime in the same reading {together}×. "
+                "Hourly readings can't show whether it was at the same minute.")
+    return f"Backup check: {' and '.join(down)} went down, but never all connections at once."
+
+
 def _heading(text: str, note: str = "") -> None:
     ui.label(text).classes("font-semibold mt-4")
     if note:
@@ -215,6 +280,7 @@ def _console(name: str, console: Console, recent: Console | None, month: Console
         ui.label(name).classes("text-xl font-semibold")
         for wan in (recent or console).wans:
             _latest(wan)
+        _scorecard(recent, month, now)
         if not wans:
             ui.label("No readings in this range.").classes("text-gray-500 mt-2")
             return
