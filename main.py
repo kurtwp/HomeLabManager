@@ -114,9 +114,9 @@ scheduler.add_job(archive_old_pings, "cron", hour=3, minute=30, id="ping_archive
 # --- Page routes ---
 
 @ui.page("/login")
-def login_page():
+def login_page(next: str = ""):
     from app.pages.login_page import render_login
-    render_login()
+    render_login(next)
 
 
 @ui.page("/")

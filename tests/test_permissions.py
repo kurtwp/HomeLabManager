@@ -9,6 +9,9 @@ from nicegui import storage
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.testclient import TestClient
 
 import app.models  # noqa: F401
 from app.database.db import Base
@@ -217,6 +220,33 @@ def test_anonymous_is_sent_to_login(path):
 @pytest.mark.parametrize("path", ["/login", "/api/health", "/_nicegui/x.js", "/static/custom.css"])
 def test_anonymous_can_reach_login_api_and_assets(path):
     assert permissions.redirect_for(path, "anonymous") is None
+
+
+@pytest.mark.parametrize("target, address", [
+    ("/", "/login"),
+    ("/devices", "/login?next=/devices"),
+    ("/wall?view=mix&size=tv", "/login?next=/wall%3Fview%3Dmix%26size%3Dtv"),
+])
+def test_sign_in_remembers_the_page(target, address):
+    assert permissions.login_address(target) == address
+    assert permissions.safe_return(target) == target
+
+
+@pytest.mark.parametrize("target", [
+    "", "https://evil.example", "//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example",
+    "javascript:alert(1)", "evil.example", "/login?next=/login",
+])
+def test_sign_in_never_leads_out_of_the_app(target):
+    assert permissions.safe_return(target) == "/"
+
+
+def test_a_signed_out_visitor_keeps_the_address(monkeypatch):
+    monkeypatch.setattr(permissions, "current_role", lambda: "anonymous")
+    site = Starlette(middleware=[Middleware(permissions.AuthMiddleware)])
+    with TestClient(site, follow_redirects=False) as client:
+        assert client.get("/wall?view=orbit").headers["location"] == "/login?next=/wall%3Fview%3Dorbit"
+        assert client.get("/").headers["location"] == "/login"
+        assert client.post("/devices").headers["location"] == "/login"
 
 
 def test_refused_changes_are_discarded_and_the_session_stays_usable(users_db, signed_in):
