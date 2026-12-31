@@ -84,6 +84,12 @@ scheduler.add_job(refresh_all_certificates, "interval", hours=12, id="ssl_cert_c
 from app.services.domain_service import refresh_all_domains
 scheduler.add_job(refresh_all_domains, "interval", hours=24, id="domain_check", replace_existing=True)
 
+# Save UniFi's ISP readings before it drops them (a minute after startup, then every hour)
+from datetime import datetime, timedelta
+from app.services.isp_history import save_history
+scheduler.add_job(save_history, "interval", hours=1, id="isp_history", replace_existing=True,
+                  next_run_time=datetime.now().astimezone() + timedelta(minutes=1))
+
 
 # --- Page routes ---
 

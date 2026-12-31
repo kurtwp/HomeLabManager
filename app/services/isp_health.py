@@ -31,6 +31,7 @@ class Wan:
     key: str  # "wan", "wan2"
     label: str
     points: list[Point] = field(default_factory=list)
+    isp: str = ""  # the label without "(WAN)"
 
 
 @dataclass
@@ -64,12 +65,58 @@ def parse(payload: dict) -> list[Console]:
                     data.get("downtime"), data.get("uptime"), data.get("download_kbps"), data.get("upload_kbps"),
                 ))
         found = [wans[key] for key in sorted(wans)]
-        shared = {name for name, count in Counter(w.label for w in found).items() if count > 1}
         for wan in found:
-            if wan.label in shared:
-                wan.label = f"{wan.label} ({wan.key.upper()})"
+            wan.isp = wan.label
+        _tell_apart(found)
         consoles.append(Console(entry.get("hostId") or "", found))
     return consoles
+
+
+def _tell_apart(wans: list[Wan]) -> None:
+    """Name the port when two connections have the same ISP."""
+    shared = {isp for isp, count in Counter(w.isp for w in wans).items() if count > 1}
+    for wan in wans:
+        wan.label = f"{wan.isp} ({wan.key.upper()})" if wan.isp in shared else wan.isp
+
+
+def merge(saved: list[Console], live: list[Console]) -> list[Console]:
+    """Saved and live readings together. Live ones win, and decide which connections there are."""
+    if not live:
+        consoles = []
+        for console in saved:
+            current: dict[str, Wan] = {}  # the ISP each port had last
+            for wan in sorted(console.wans, key=lambda w: w.points[-1].time):
+                current[wan.key] = Wan(wan.key, wan.isp, wan.points, wan.isp)
+            wans = [current[key] for key in sorted(current)]
+            _tell_apart(wans)
+            consoles.append(Console(console.host_id, wans))
+        return consoles
+    kept = {(c.host_id, w.key, w.isp): w.points for c in saved for w in c.wans}
+    consoles = []
+    for console in live:
+        wans = []
+        for wan in console.wans:
+            points = {p.time: p for p in kept.get((console.host_id, wan.key, wan.isp), [])}
+            points |= {p.time: p for p in wan.points}
+            wans.append(Wan(wan.key, wan.label, [points[time] for time in sorted(points)], wan.isp))
+        consoles.append(Console(console.host_id, wans))
+    return consoles
+
+
+def thin(points: list[Point], minutes: int) -> list[Point]:
+    """One latency point per time span: the average, and the highest."""
+    groups: dict[int, list[Point]] = {}
+    for point in points:
+        groups.setdefault(int(point.time.timestamp()) // (minutes * 60), []).append(point)
+    result = []
+    for index, group in groups.items():
+        averages = [p.latency for p in group if p.latency is not None]
+        highest = [p.max_latency for p in group if p.max_latency is not None]
+        result.append(Point(
+            datetime.fromtimestamp(index * minutes * 60, timezone.utc),
+            round(sum(averages) / len(averages), 1) if averages else None, max(highest, default=None),
+            None, None, None, None, None))
+    return result
 
 
 def within(points: list[Point], hours: float, now: datetime) -> list[Point]:

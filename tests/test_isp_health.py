@@ -10,7 +10,8 @@ from nicegui import ui
 from app.pages import isp_health as page
 from app.pages import site_manager
 from app.pages.theme import THEMES, TOKENS, paint_chart
-from app.services import isp_health, site_manager_service
+from app.models.isp_reading import IspReading
+from app.services import isp_health, isp_history, site_manager_service
 from tests.test_slow_pages import Fetch, configured, visit  # noqa: F401 — configured is a fixture
 
 NOW = datetime(2026, 12, 31, 13, 0, tzinfo=timezone.utc)
@@ -175,6 +176,73 @@ def test_unpublished_hours_add_outages_but_not_packet_loss_to_the_log():
         (60, "loss"), (60, "clear"), (5, "down")]
 
 
+# --- Saved history ---
+
+def test_saving_twice_stores_each_reading_once_and_updates_changes(db_session):
+    first = isp_health.parse(payload(reading(120), reading(60)))
+    assert isp_history.save(db_session, first, NOW) == 2
+    assert isp_history.save(db_session, first, NOW) == 0
+    changed = isp_health.parse(payload(reading(120), reading(60, downtime=30), reading(0)))
+    assert isp_history.save(db_session, changed, NOW) == 2
+    [console] = isp_history.load(db_session, NOW - timedelta(days=1))
+    assert [p.downtime for p in console.wans[0].points] == [0, 30, 0]
+    assert console.wans[0].points == changed[0].wans[0].points
+
+
+def test_readings_past_two_years_are_dropped(db_session):
+    then = NOW - timedelta(days=729)
+    isp_history.save(db_session, isp_health.parse(payload(reading(60, now=then))), then)
+    isp_history.save(db_session, isp_health.parse(payload(reading(60))), NOW)
+    assert db_session.query(IspReading).count() == 2
+    isp_history.save(db_session, [], NOW + timedelta(days=2))
+    assert db_session.query(IspReading).count() == 1
+
+
+def test_a_gap_is_filled_in_later(db_session):
+    isp_history.save(db_session, isp_health.parse(payload(reading(300), reading(60))), NOW)
+    assert isp_history.save(db_session, isp_health.parse(payload(*[reading(60 * h) for h in range(1, 6)])), NOW) == 3
+
+
+def test_live_readings_win_over_saved_ones():
+    saved = isp_health.parse(payload(reading(120, avgLatency=1), reading(60, avgLatency=1)))
+    [console] = isp_health.merge(saved, isp_health.parse(payload(reading(60, avgLatency=2), reading(0, avgLatency=2))))
+    assert [p.latency for p in console.wans[0].points] == [1, 2, 2]
+
+
+def test_a_new_isp_does_not_get_the_old_ones_history(db_session):
+    isp_history.save(db_session, isp_health.parse(payload(reading(120, isp="Old ISP"))), NOW)
+    live = isp_health.parse(payload(reading(60, isp="New ISP")))
+    isp_history.save(db_session, live, NOW)
+    saved = isp_history.load(db_session, NOW - timedelta(days=1))
+    for consoles in (isp_health.merge(saved, live), isp_health.merge(saved, [])):
+        assert [(w.label, len(w.points)) for w in consoles[0].wans] == [("New ISP", 1)]
+
+
+def test_saved_history_tells_two_wans_on_one_isp_apart(db_session):
+    a, b = reading(5, isp="Spectrum"), reading(5, isp="Spectrum", wan="wan2")
+    a["data"] |= b["data"]
+    live = isp_health.parse(payload(a))
+    isp_history.save(db_session, live, NOW)
+    saved = isp_history.load(db_session, NOW - timedelta(days=1))
+    for consoles in (isp_health.merge(saved, live), isp_health.merge(saved, [])):
+        assert [w.label for w in consoles[0].wans] == ["Spectrum (WAN)", "Spectrum (WAN2)"]
+
+
+def test_thinning_keeps_the_average_and_the_highest():
+    day = points(reading(60 * 12, avgLatency=5, maxLatency=9), reading(60 * 11, avgLatency=8, maxLatency=40), reading(60 * 24))
+    assert [(p.latency, p.max_latency) for p in isp_health.thin(day, 1440)] == [(6, 8), (6.5, 40)]
+
+
+def test_the_job_does_nothing_without_a_key_and_reports_a_refusal(monkeypatch, caplog):
+    fetch = Fetch({"error": "slow down", "unsupported": False})
+    monkeypatch.setattr(site_manager_service, "fetch_isp_metrics", fetch)
+    monkeypatch.setattr(site_manager_service, "is_configured", lambda: False)
+    assert isp_history.save_history() == 0 and not fetch.blocked
+    monkeypatch.setattr(site_manager_service, "is_configured", lambda: True)
+    assert isp_history.save_history() == 0
+    assert "ISP history not saved: slow down" in caplog.text
+
+
 # --- Charts ---
 
 def test_a_missing_reading_breaks_the_line():
@@ -205,7 +273,8 @@ def test_isp_names_cannot_put_html_in_a_tooltip():
 
 # --- The tab ---
 
-def open_tab(monkeypatch, five, hourly, steps, hosts=()):
+def open_tab(monkeypatch, five, hourly, steps, hosts=(), saved=()):
+    monkeypatch.setattr(page, "saved_consoles", lambda: list(saved))
     five, hourly = Fetch(five), Fetch(hourly)
     monkeypatch.setattr(page, "fetch_isp_metrics", lambda interval: (five if interval == "5m" else hourly)())
     monkeypatch.setattr(page, "fetch_hosts", Fetch(list(hosts)))
@@ -228,7 +297,7 @@ def test_the_tab_loads_by_itself_and_shows_the_newest_reading(monkeypatch):
         await user.should_see("7 ms")
         await user.should_see("20 s")
         await user.should_not_see("99 ms", kind=ui.label)
-        for hours in (168, 720):
+        for hours in (168, 720, 2160, 8760):
             [switch] = user.find(kind=ui.toggle).elements
             switch.value = hours
             await asyncio.sleep(0.1)
@@ -270,7 +339,7 @@ def test_the_day_view_survives_a_failed_hourly_call(monkeypatch):
 
     async def steps(user):
         await user.should_see("6 ms")
-        await user.should_see("7 and 30 days are unavailable: slow down")
+        await user.should_see("Ranges over 24 hours are unavailable: slow down")
 
     open_tab(monkeypatch, payload(reading(5, now=now)), {"error": "slow down", "unsupported": False}, steps)
 
@@ -353,3 +422,34 @@ def test_no_incidents_says_so(monkeypatch):
 
     data = payload(reading(60, now=datetime.now(timezone.utc)))
     open_tab(monkeypatch, data, data, steps)
+
+
+def test_older_saved_readings_add_a_90_day_row_and_say_when_history_starts(monkeypatch):
+    now = datetime.now(timezone.utc)
+    live = payload(reading(60, now=now))
+    saved = isp_health.parse(payload(reading(60 * 24 * 40, now=now, downtime=3600), reading(60, now=now)))
+
+    async def steps(user):
+        await user.should_see("Time without data is not counted")
+        [rows] = [t.rows for t in user.find(kind=ui.table).elements if t.rows and "Range" in t.rows[0]]
+        assert [(r["Range"], r["Outages"]) for r in rows] == [
+            ("24 hours", 0), ("7 days", 0), ("30 days", 0), ("90 days", 1)]
+        [switch] = user.find(kind=ui.toggle).elements
+        switch.value = 2160
+        await asyncio.sleep(0.1)
+        await user.should_see("Saved history starts")
+        await user.should_see("Readings (1, last 30 days)")
+        [incidents] = incident_rows(user)
+        assert len(incidents) == 1
+
+    open_tab(monkeypatch, live, live, steps, saved=saved)
+
+
+def test_saved_readings_are_shown_when_the_hourly_call_fails(monkeypatch):
+    now = datetime.now(timezone.utc)
+
+    async def steps(user):
+        await user.should_see("Ranges over 24 hours only have saved readings: slow down")
+
+    open_tab(monkeypatch, payload(reading(5, now=now)), {"error": "slow down", "unsupported": False}, steps,
+             saved=isp_health.parse(payload(reading(120, now=now))))
