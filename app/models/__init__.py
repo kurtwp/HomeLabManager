@@ -23,6 +23,7 @@ from app.models.notification_preference import NotificationPreference
 from app.models.login_attempt import LoginAttempt
 from app.models.firmware_history import FirmwareHistory
 from app.models.controller_firmware import ControllerFirmware
+from app.models.isp_reading import IspReading
 from app.services.mac_watchlist_service import KnownMAC
 from app.services.webhook_trigger_service import WebhookTrigger
 from app.services.domain_service import TrackedDomain
@@ -61,6 +62,7 @@ __all__ = [
     "LoginAttempt",
     "FirmwareHistory",
     "ControllerFirmware",
+    "IspReading",
     "KnownMAC",
     "WebhookTrigger",
     "TrackedDomain",

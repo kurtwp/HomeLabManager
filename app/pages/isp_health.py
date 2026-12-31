@@ -9,12 +9,14 @@ from nicegui import run, ui
 from app.pages.theme import chart
 from app.services.isp_health import (
     Console, Incident, Point, Reading, Wan, combine, down_together, find_incidents, format_seconds,
-    log_readings, parse, score, strip, trouble_by_hour, within,
+    log_readings, merge, parse, score, strip, thin, trouble_by_hour, within,
 )
+from app.services.isp_history import saved_consoles
 from app.services.site_manager_service import fetch_devices, fetch_hosts, fetch_isp_metrics
 
-RANGES = {24: "24 hours", 168: "7 days", 720: "30 days"}
-CELL_MINUTES = {24: 15, 168: 60, 720: 240}
+RANGES = {24: "24 hours", 168: "7 days", 720: "30 days", 2160: "90 days", 8760: "1 year"}
+CELL_MINUTES = {24: 15, 168: 60, 720: 240, 2160: 720, 8760: 2880}
+LINE_MINUTES = {24: 5, 168: 60, 720: 60, 2160: 360, 8760: 1440}  # one latency point per this long
 STATES = {  # state: (number on the chart, words, theme colour)
     "missing": (0, "No data", "raised"),
     "clear": (1, "Clear", "ok"),
@@ -159,7 +161,7 @@ def _latest(wan: Wan) -> None:
     ui.label(f"Latest reading: {_when(point.time)}. Plan speeds are what UniFi has on file, not a speed test.").classes("text-xs text-gray-400")
 
 
-def _history(wans: list[Wan]) -> None:
+def _history(wans: list[Wan], cut: bool) -> None:
     readings = sorted(((p, w) for w in wans for p in w.points), key=lambda r: r[0].time, reverse=True)
     names = ["Time", "ISP", "Latency", "Highest", "Packet loss", "Downtime", "Uptime"]
     columns = [{"name": n, "label": n, "field": n, "align": "left" if n in ("Time", "ISP") else "right"} for n in names]
@@ -168,7 +170,7 @@ def _history(wans: list[Wan]) -> None:
         "Highest": _unit(p.max_latency, " ms"), "Packet loss": _unit(p.loss, "%"),
         "Downtime": format_seconds(p.downtime), "Uptime": _unit(p.uptime, "%"),
     } for i, (p, w) in enumerate(readings)]
-    with ui.expansion(f"Readings ({len(rows)})", icon="history").classes("w-full mt-2"):
+    with ui.expansion(f"Readings ({len(rows)}{', last 30 days' if cut else ''})", icon="history").classes("w-full mt-2"):
         ui.table(columns=columns, rows=rows, row_key="id", pagination=HISTORY_ROWS).classes(
             "w-full").props("flat bordered dense")
 
@@ -182,6 +184,8 @@ def _table(names: list[str], rows: list[dict], left: tuple[str, ...], per_page: 
 
 def _missing(seconds: float) -> str:
     """Time without data. The newest reading is always a few minutes old, so ignore under an hour."""
+    if seconds >= 48 * 3600:
+        return f"{int(seconds // 86400)} days"
     return "none" if seconds < 3600 else f"{int(seconds // 3600)} h"
 
 
@@ -194,10 +198,14 @@ def _scorecard(recent: Console | None, month: Console | None, now: datetime) -> 
     for key in sorted({*five, *hourly}):
         label = (hourly.get(key) or five[key]).label
         day = [Reading(p, 5) for p in five[key].points] if key in five else []
-        long = combine(within(hourly[key].points, 720, now), five[key].points if key in five else []) \
+        long = combine(hourly[key].points, five[key].points if key in five else []) \
             if key in hourly else []
-        connections[label] = long
+        connections[label] = [r for r in long if r.point.time >= now - timedelta(hours=720)]
+        shorter = 0
         for hours, words in RANGES.items():
+            if hours > 720 and not (long and long[0].point.time < now - timedelta(hours=shorter)):
+                break  # would only repeat the range before it
+            shorter = hours
             readings = day if hours == 24 else long
             if not readings:
                 continue
@@ -338,8 +346,15 @@ def _console(name: str, console: Console, recent: Console | None, month: Console
             ui.label("No readings in this range.").classes("text-gray-500 mt-2")
             return
         newest = max(w.points[-1].time for w in wans)
-        _heading("Latency", f"Thick line: average. Thin line: highest. Readings up to {_when(newest)}.")
-        chart(latency_options(wans, colours, hours, 5 if hours == 24 else 60, now)).classes("w-full h-64")
+        oldest = min(w.points[0].time for w in wans)
+        if hours > 720 and oldest > now - timedelta(hours=hours - 24):
+            ui.label(f"Saved history starts {oldest.astimezone():%b %d, %Y}, so this range is still filling up.").classes(
+                "text-sm mt-4")
+        step = LINE_MINUTES[hours]
+        each = {360: " One point per 6 hours.", 1440: " One point per day."}.get(step, "")
+        _heading("Latency", f"Thick line: average. Thin line: highest.{each} Readings up to {_when(newest)}.")
+        lines = [Wan(w.key, w.label, thin(w.points, step)) for w in wans] if each else wans
+        chart(latency_options(lines, colours, hours, step, now)).classes("w-full h-64")
         _heading("Packet loss and downtime")
         chart(strip_options(wans, hours, CELL_MINUTES[hours], now)).classes("w-full").style(
             f"height:{70 + 34 * len(wans)}px")
@@ -354,7 +369,7 @@ def _console(name: str, console: Console, recent: Console | None, month: Console
                 chart(hour_options(points)).classes("w-full h-64")
             else:
                 ui.label("None in the last 30 days.").classes("text-sm text-green")
-        _history(wans)
+        _history([Wan(w.key, w.label, within(w.points, 720, now)) for w in wans] if hours > 720 else wans, hours > 720)
 
 
 def render_isp_health():
@@ -362,7 +377,7 @@ def render_isp_health():
     state = {"started": False, "five": [], "hourly": [], "names": {}, "hourly_error": ""}
 
     with ui.row().classes("items-center gap-4"):
-        switch = ui.toggle(RANGES, value=24, on_change=lambda: draw())
+        switch = ui.toggle(RANGES, value=24, on_change=lambda: draw()).props('padding="xs sm"')  # five fit on a phone
         refresh = ui.button("Refresh", icon="refresh", on_click=lambda: load()).props("flat")
     container = ui.column().classes("w-full")
 
@@ -379,7 +394,8 @@ def render_isp_health():
         source = recent if switch.value == 24 else month
         with container:
             if state["hourly_error"]:
-                ui.label(f"7 and 30 days are unavailable: {state['hourly_error']}").classes("text-orange")
+                words = "Ranges over 24 hours only have saved readings" if hourly else "Ranges over 24 hours are unavailable"
+                ui.label(f"{words}: {state['hourly_error']}").classes("text-orange")
             for host in dict.fromkeys([*recent, *month]):
                 _console(state["names"].get(host) or f"{host[:20]}…", source.get(host) or Console(host, []),
                          recent.get(host), month.get(host), colours, switch.value, now)
@@ -393,8 +409,9 @@ def render_isp_health():
             ui.label("Loading ISP metrics...").classes("text-sm text-gray-500")
         state.update(five=[], hourly=[], hourly_error="")  # so the switch can't draw over the spinner
         try:
-            five, hourly, names = await asyncio.gather(
-                run.io_bound(fetch_isp_metrics, "5m"), run.io_bound(fetch_isp_metrics, "1h"), _host_names())
+            five, hourly, names, saved = await asyncio.gather(
+                run.io_bound(fetch_isp_metrics, "5m"), run.io_bound(fetch_isp_metrics, "1h"), _host_names(),
+                run.io_bound(saved_consoles))
             container.clear()
             with container:
                 if five and "error" in five:
@@ -404,7 +421,7 @@ def render_isp_health():
                         if five.get("unsupported"):
                             await _version_advice()
                     return
-                state.update(five=parse(five), hourly=parse(hourly), names=names, hourly_error=hourly.get("error", ""))
+                state.update(five=parse(five), hourly=merge(saved, parse(hourly)), names=names, hourly_error=hourly.get("error", ""))
                 if not state["five"] and not state["hourly"]:
                     ui.label("No ISP metrics available.").classes("text-gray-500")
             draw()
