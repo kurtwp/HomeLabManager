@@ -66,7 +66,7 @@ A sync runs in the background, so you can leave the page and come back to the re
 **ISP Metrics Details:**
 - Loads when you open the tab; **Refresh** fetches the readings again
 - **24 hours / 7 days / 30 days** sets the range of the charts. 24 hours uses 5-minute readings (`/v1/isp-metrics/5m`), the others hourly ones (`/v1/isp-metrics/1h`), which can run a few hours behind
-- Shows the latest reading per ISP: latency, download/upload speed, uptime, packet loss and downtime
+- Shows the latest reading per ISP: latency, uptime, packet loss and downtime. Plan download and upload are the speeds UniFi has on file for the connection, not a speed test
 - **Uptime** table: uptime, outages, longest outage and total downtime per ISP over 24 hours, 7 days and 30 days. Time without data is listed, not counted
 - **ISP comparison**, for consoles with two or more connections: latency, hours with packet loss, and whether all connections went down together
 - **Latency** chart: average (thick line) and highest (thin line) per ISP. A break in the line means no readings

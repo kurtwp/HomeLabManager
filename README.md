@@ -131,6 +131,7 @@ flowchart LR
 <summary><b>📡 Monitoring and alerts</b></summary>
 
 - Uptime (ping) and port monitors
+- Internet connection health per ISP: latency, uptime, outages and packet loss over 24 hours, 7 days and 30 days (UniFi Site Manager)
 - SSL certificate, domain expiry and warranty tracking
 - Email, webhook (Discord/Slack), Pushover and Telegram, with per-event channel choices
 - Scheduled scans and checks
@@ -184,6 +185,7 @@ Copy `.env.example` to `.env` and set your values:
 | `UNIFI_API_KEY` | UniFi Network API key | — |
 | `UNIFI_BASE_URL` | UniFi console URL | `https://192.168.2.254` |
 | `UNIFI_SITE_ID` | UniFi site UUID | — |
+| `UNIFI_CLOUD_API_KEY` | UniFi Site Manager key from unifi.ui.com, needed for Site Manager and ISP Metrics. Restart after changing it | — |
 | `NOTIFICATIONS_ENABLED` | Enable notification system | `false` |
 | `NOTIFY_EMAIL_ENABLED` | Enable email alerts | `false` |
 | `NOTIFY_WEBHOOK_ENABLED` | Enable webhook alerts | `false` |

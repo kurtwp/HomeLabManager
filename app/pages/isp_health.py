@@ -151,12 +151,12 @@ def _latest(wan: Wan) -> None:
     ui.label(wan.label).classes("text-md font-semibold mt-2")
     with ui.row().classes("gap-6 flex-wrap"):
         _tile("speed", "green", _unit(point.latency, " ms"), "Latency")
-        _tile("download", "blue", _mbps(point.download_kbps), "Download")
-        _tile("upload", "orange", _mbps(point.upload_kbps), "Upload")
+        _tile("download", "blue", _mbps(point.download_kbps), "Plan download")
+        _tile("upload", "orange", _mbps(point.upload_kbps), "Plan upload")
         _tile("check_circle", up_colour, _unit(uptime, "%"), "Uptime")
         _tile("error_outline", loss_colour, _unit(loss, "%"), "Packet Loss")
         _tile("timer_off", "gray", format_seconds(point.downtime), "Downtime")
-    ui.label(f"Latest reading: {_when(point.time)}").classes("text-xs text-gray-400")
+    ui.label(f"Latest reading: {_when(point.time)}. Plan speeds are what UniFi has on file, not a speed test.").classes("text-xs text-gray-400")
 
 
 def _history(wans: list[Wan]) -> None:
