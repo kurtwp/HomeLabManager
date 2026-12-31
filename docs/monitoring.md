@@ -80,6 +80,8 @@ Click any host card to see `/uptime/{id}`:
 - **History** — pick a day to see its response times, uptime and failed checks. Older days come from the archive
 - **Recent events** — status change history
 
+Times on this and every other page are the server's local time. If they are off by whole hours, check the server's time zone with `timedatectl`. The list of backups is the exception: it shows UTC and says so.
+
 ---
 
 ## Port Monitor

@@ -112,6 +112,12 @@ html, body, body.body--dark { background:#04060c; }
 .wall .orbits { fill:none; stroke:#24435f; }
 .wall .hosts path { fill:none; stroke-width:9; stroke-linecap:round; }
 .wall .hub { fill:#0a0f1c; stroke:var(--core); stroke-width:2; }
+.wall .spots circle { fill:transparent; stroke-width:2; }
+.wall .spots a:hover circle { stroke:var(--ink); }
+#wall-tip { position:fixed; z-index:9; max-width:22rem; padding:.5rem .75rem; border:1px solid #2b4470; border-radius:.375rem;
+  background:#0a0f1c; color:#eaf4ff; font:.9375rem/1.4 'Chakra Petch',system-ui,sans-serif; white-space:pre-line; overflow-wrap:anywhere; pointer-events:none; }
+#wall-tip::first-line { font-weight:600; }
+#wall-tip[hidden] { display:none; }
 .wall .down path { stroke:var(--bad); }
 .wall .down rect { fill:#1d1018; stroke:var(--bad); }
 .wall .down .dot { fill:var(--bad); }

@@ -15,6 +15,7 @@ from app.pages.layout import page_layout
 from app.pages.job_status import job_status, start_job
 from app.database.db import get_session as session_scope
 from app.services.permissions import admin_only
+from app.utils.formatters import format_timestamp
 
 
 def render_ssl_tracker():
@@ -128,7 +129,7 @@ def render_ssl_tracker():
                                     ).classes("text-xs text-gray-400")
                                 if cert.last_checked:
                                     ui.label(
-                                        f"Checked: {cert.last_checked.strftime('%m-%d %H:%M')}"
+                                        f"Checked: {format_timestamp(cert.last_checked, '%m-%d %H:%M')}"
                                     ).classes("text-xs text-gray-400")
 
                                 ui.button(

@@ -9,6 +9,7 @@ from app.models.scan_log import ScanLog
 from app.services.network_service import get_network_utilization
 from app.pages.layout import page_layout
 from app.pages.theme import chart
+from app.utils.formatters import format_timestamp
 
 
 def render_reports():
@@ -183,7 +184,7 @@ def render_reports():
 
                     rows.append({
                         "network": net_map.get(scan.network_id, f"Network #{scan.network_id}"),
-                        "started": scan.started_at.strftime("%Y-%m-%d %H:%M") if scan.started_at else "—",
+                        "started": format_timestamp(scan.started_at, "%Y-%m-%d %H:%M") if scan.started_at else "—",
                         "type": scan.scan_type,
                         "found": scan.hosts_found,
                         "added": scan.hosts_added,

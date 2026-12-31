@@ -12,6 +12,7 @@ from app.services.mac_watchlist_service import (
 )
 from app.services.oui_service import lookup_manufacturer
 from app.pages.layout import page_layout
+from app.utils.formatters import format_timestamp
 
 
 def render_mac_watchlist():
@@ -143,7 +144,7 @@ def render_mac_watchlist():
                         "mac": km.mac_address,
                         "name": km.name,
                         "notes": km.notes or "—",
-                        "added": km.added_at.strftime("%Y-%m-%d") if km.added_at else "—",
+                        "added": format_timestamp(km.added_at, "%Y-%m-%d") if km.added_at else "—",
                     }
                     for km in known
                 ]

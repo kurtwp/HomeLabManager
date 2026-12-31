@@ -1,13 +1,18 @@
 """Data formatting utilities."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 
-def format_timestamp(dt: datetime | None) -> str:
-    """Format a datetime for display."""
+def local_time(moment: datetime) -> datetime:
+    """A stored time, which is UTC, on the server's local clock."""
+    return moment.replace(tzinfo=timezone.utc).astimezone()
+
+
+def format_timestamp(dt: datetime | None, pattern: str = "%Y-%m-%d %H:%M") -> str:
+    """Format a stored datetime for display, in the server's local time."""
     if not dt:
         return "Never"
-    return dt.strftime("%Y-%m-%d %H:%M")
+    return local_time(dt).strftime(pattern)
 
 
 def format_mac(mac: str | None) -> str:

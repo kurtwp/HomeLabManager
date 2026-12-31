@@ -13,6 +13,7 @@ from app.services.webhook_trigger_service import (
 )
 from app.pages.layout import page_layout
 from app.services.permissions import admin_only
+from app.utils.formatters import format_timestamp
 
 
 def render_webhook_triggers():
@@ -72,7 +73,7 @@ def render_webhook_triggers():
                                     ui.label(f"Fired: {trigger.fire_count}x").classes("text-xs text-gray-400")
                                     if trigger.last_fired:
                                         ui.label(
-                                            f"Last: {trigger.last_fired.strftime('%Y-%m-%d %H:%M')}"
+                                            f"Last: {format_timestamp(trigger.last_fired, '%Y-%m-%d %H:%M')}"
                                         ).classes("text-xs text-gray-400")
 
                                 ui.button(

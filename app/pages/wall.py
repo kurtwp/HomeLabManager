@@ -15,7 +15,7 @@ from nicegui import app, run, ui
 
 from app.services.attention_service import ago
 from app.services.isp_health import Point, strip
-from app.services.wall_service import RINGS, Gateway, Line, Local, Mark, Net, Remote, fetch_local, fetch_remote
+from app.services.wall_service import RINGS, Gateway, Host, Line, Local, Mark, Net, Remote, fetch_local, fetch_remote
 
 logger = logging.getLogger(__name__)
 
@@ -276,17 +276,37 @@ def _expiring(data: Local, limit: int) -> str:
     return _panel("Next to expire", f'<div class="meters">{rows}</div>', "/ssl-tracker", "grow") if rows else ""
 
 
-def _dots(net: Net, radius: float) -> tuple[list[tuple[str, str]], int]:
-    """(state, name) for each dot on a ring, and how many addresses one stands for."""
+def _dots(net: Net, radius: float) -> tuple[list[tuple[str, str, list[Host]]], int]:
+    """(state, name, addresses) for each dot on a ring, and how many addresses one stands for."""
     room = int(2 * pi * radius / 15)
     each = ceil(len(net.hosts) / room) or 1
     dots = []
     for i in range(0, len(net.hosts), each):
         group = net.hosts[i:i + each]
-        bad = [name for state, name in group if state == "down"]
-        dots.append(("down", ", ".join(bad)) if bad else
-                    ("quiet" if all(state == "quiet" for state, _ in group) else "up", ""))
+        bad = [host.name for host in group if host.state == "down"]
+        state = "down" if bad else "quiet" if all(host.state == "quiet" for host in group) else "up"
+        dots.append((state, ", ".join(bad), group))
     return dots, each
+
+
+def _about(net: Net, group: list[Host], now: datetime) -> str:
+    """What the pointer shows on a dot."""
+    if len(group) > 1:
+        words = {"down": " (down)", "quiet": " (inactive)"}
+        rows = [f"{host.address} {host.label or host.name}".strip() + words.get(host.state, "") for host in group[:8]]
+        rows += [f"and {len(group) - 8} more"] if len(group) > 8 else []
+        return "\n".join([f"{len(group)} addresses on {net.name}", *rows])
+    [host] = group
+    state = {"down": "Down", "quiet": "Inactive"}.get(host.state, "Active")
+    seen = f", last seen {ago(host.seen, now)}" if host.seen else ""
+    return f"{host.label or host.name or 'No name recorded'}\n{host.address} on {net.name}\n{state}{seen}"
+
+
+def _spot(net: Net, group: list[Host], x: float, y: float, now: datetime) -> str:
+    """An unseen target over a dot, bigger than the dot. Not in the tab order: there can be hundreds."""
+    link = f"/ips/{group[0].id}" if len(group) == 1 else f"/networks/{net.id}"
+    return (f'<a href="{link}" tabindex="-1" data-tip="{escape(_about(net, group, now))}">'
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="10"></circle></a>')
 
 
 def _labels(down: list[tuple[float, float, str]]) -> str:
@@ -312,7 +332,7 @@ def _map(data: Local) -> str:
         return '<section class="map empty"><p>The map draws your networks. <a href="/networks">Add the first one</a></p></section>'
     rings = sorted(on_map(data.networks), key=lambda pair: pair[0].used)  # the biggest outermost
     count, grouped = len(rings), False
-    lines = shapes = marks = ""
+    lines = shapes = marks = spots = ""
     bad = []
     for index, (net, colour) in enumerate(rings):
         radius = 270 if count == 1 else 118 + index * (270 - 118) / (count - 1)
@@ -320,9 +340,10 @@ def _map(data: Local) -> str:
         dots, each = _dots(net, radius)
         grouped |= each > 1
         paths = {"up": "", "quiet": ""}
-        for i, (state, name) in enumerate(dots):
+        for i, (state, name, group) in enumerate(dots):
             angle = (i + index * .37) / len(dots) * 2 * pi - pi / 2
             x, y = 320 + radius * cos(angle), 320 + radius * sin(angle)
+            spots += _spot(net, group, x, y, data.now)
             if state != "down":
                 paths[state] += f"M{x:.1f} {y:.1f}h.01"
                 continue
@@ -340,7 +361,7 @@ def _map(data: Local) -> str:
             f'</stop></radialGradient></defs><path class="ticks" d="{ticks}"></path><g class="orbits">{lines}</g><g class="hosts">{shapes}</g>'
             '<circle cx="320" cy="320" r="100" fill="url(#core)" opacity=".3"></circle><circle class="hub" cx="320" cy="320" r="66"></circle>'
             f'<text class="total" x="320" y="324">{total}</text><text class="unit" x="320" y="348">address{"" if total == 1 else "es"}</text>'
-            f'<g class="down">{_labels(bad)}{marks}</g></svg><p>{note} Faint dots are inactive.</p></section>')
+            f'<g class="down">{_labels(bad)}{marks}</g><g class="spots">{spots}</g></svg><p>{note} Faint dots are inactive.</p></section>')
 
 
 def _timeline(data: Local, remote: Remote) -> str:
@@ -394,6 +415,25 @@ def mix(data: Local, remote: Remote, tv: bool = False) -> str:
             + _row("r3", _internet(remote, data.now), _pings(data)))
 
 
+# Shows what a dot stands for beside the pointer. It listens on the page, because the map is redrawn all the time.
+TIP = """<div id="wall-tip" hidden></div><script>
+(() => {
+  const tip = document.getElementById('wall-tip');
+  document.addEventListener('mouseover', event => {
+    const spot = event.target.closest('[data-tip]');
+    tip.hidden = !spot;
+    if (!spot) return;
+    tip.textContent = spot.dataset.tip;
+    tip.style.left = 0;  // so its width isn't squeezed by where it was
+    const dot = spot.getBoundingClientRect(), box = tip.getBoundingClientRect();
+    const right = dot.right + 8 + box.width < innerWidth;
+    tip.style.left = Math.max(8, right ? dot.right + 8 : dot.left - 8 - box.width) + 'px';
+    tip.style.top = Math.max(8, Math.min(dot.top, innerHeight - box.height - 8)) + 'px';
+  });
+  document.addEventListener('mouseleave', () => tip.hidden = true);
+})();
+</script>"""
+
 DRAW = {"mix": mix, "neon": neon, "orbit": orbit}
 
 
@@ -409,6 +449,8 @@ def render_wall(view: str = "", size: str = ""):
     ui.dark_mode(True)
     ui.page_title("Monitoring Wall")
     ui.add_head_html(f'<link rel="stylesheet" href="/static/wall.css?v={STYLE.stat().st_mtime_ns}">')  # so updates aren't cached
+
+    ui.add_body_html(TIP)
 
     def draw() -> None:
         for name, button in buttons.items():
