@@ -94,6 +94,6 @@ Changes to tags and documentation articles are not logged. Neither are bulk **De
 
 - Check History after running a sync or scan to see what was added/changed
 - Use the Entity Type filter to review all changes to a specific type (e.g. all network modifications)
-- Set up a retention policy to keep the changelog from growing too large over time
+- Purge old entries now and then to keep the changelog from growing too large. Nothing is deleted automatically
 - The "Deleted" filter is useful for finding items that were removed one at a time
 - Before/after diffs make it easy to audit configuration changes

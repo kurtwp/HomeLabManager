@@ -51,7 +51,7 @@ def render_history():
                 365: "1 year",
             }
             retention_select = ui.select(
-                retention_options, value=0, label="Auto-delete older than"
+                retention_options, value=0, label="Delete older than"
             ).classes("w-48")
 
             def purge_old_history():

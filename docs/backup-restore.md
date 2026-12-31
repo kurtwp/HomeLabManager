@@ -48,6 +48,10 @@ Before restoring, the app saves a copy of the current database in `backups/` nam
 
 Backups are plain SQLite `.db` files. Each backup is roughly the same size as your current database (shown at the top of the page). For a typical home lab with a few hundred IPs and devices, this is usually under 10 MB.
 
+## Compacting the Database
+
+**Compact database** rebuilds the database file without its unused space, for example after old ping results were deleted. The page shows how much space it would give back. It needs free disk space of about twice the database's size. On a large database it can take a few minutes, and changes may fail to save while it runs.
+
 ## When to Back Up
 
 - Before bulk imports or "Delete All" operations

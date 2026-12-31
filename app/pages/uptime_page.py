@@ -1,6 +1,6 @@
 """Uptime Monitoring page — manage monitored hosts and view status."""
 
-from nicegui import ui
+from nicegui import run, ui
 
 from app.database.db import get_session_direct as get_session
 from app.services.uptime_service import (
@@ -12,7 +12,59 @@ from app.services.uptime_service import (
 )
 from app.services.oui_service import lookup_manufacturer
 from app.pages.layout import page_layout
-from app.services.permissions import admin_only
+from app.services.permissions import admin_only, can_write
+from app.services.retention_service import KEEP_OPTIONS, count_older, get_keep_days, set_keep_days
+
+
+def _retention(session) -> None:
+    """How long ping results are kept. Deleting happens at night, not here."""
+    saved = {"days": get_keep_days(session)}
+
+    def explain() -> str:
+        if not saved["days"]:
+            return "Nothing is deleted."
+        return f"Results older than {KEEP_OPTIONS[saved['days']]} are deleted every night at 03:30."
+
+    @admin_only
+    def save(days: int) -> None:
+        with get_session() as own:
+            set_keep_days(own, days)
+        saved["days"] = days
+        note.set_text(explain())
+        ui.notify("Saved", type="positive")
+
+    async def changed() -> None:
+        days = choice.value
+        if days == saved["days"]:
+            return
+        if not can_write():
+            choice.value = saved["days"]
+            return
+        old = await run.io_bound(count_older, days)
+        if old:
+            with ui.dialog() as dialog, ui.card():
+                ui.label(f"Keep ping results for {KEEP_OPTIONS[days]}?").classes("text-lg font-semibold")
+                ui.label(f"{old:,} older results will be deleted tonight at 03:30, and older ones every night "
+                         "after that. This cannot be undone.").classes("text-sm text-orange")
+                ui.label("Your monitors, their overall uptime and the up/down events are kept.").classes("text-sm")
+                with ui.row().classes("justify-end gap-2 mt-3"):
+                    ui.button("Keep them", on_click=lambda: dialog.submit(False)).props("flat")
+                    ui.button("Delete older results", on_click=lambda: dialog.submit(True)).props("color=red")
+            agreed = await dialog
+            dialog.delete()
+            if not agreed:
+                choice.value = saved["days"]
+                return
+        save(days)
+
+    with ui.card().classes("w-full mt-6"):
+        with ui.row().classes("items-center gap-4"):
+            choice = ui.select(KEEP_OPTIONS, value=saved["days"], label="Keep ping results for",
+                               on_change=changed).classes("w-48")
+            choice.set_enabled(can_write())
+            note = ui.label(explain()).classes("text-sm text-gray-500")
+        ui.label("Includes port monitor results. Overall uptime and up/down events are always kept.").classes(
+            "text-xs text-gray-500")
 
 
 def render_uptime():
@@ -215,6 +267,7 @@ def render_uptime():
             dlg.open()
 
         refresh_monitors()
+        _retention(session)
 
     # Add host dialog (ping only)
     with ui.dialog() as add_dialog, ui.card().classes("w-[450px]"):

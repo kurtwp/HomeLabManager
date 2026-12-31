@@ -50,6 +50,15 @@ Click **Add Host** and configure:
 5. **Reminder notifications** are sent every 24 hours while a host remains down
 6. Every check records latency for historical graphing
 
+### Keeping Ping Results
+
+Every check is stored, which adds up: a few dozen monitors can reach millions of results in months. **Keep ping results for** at the bottom of the Uptime page sets how long they stay:
+
+- 30 days, 90 days, 180 days, 1 year, or **Everything** (the default, nothing is deleted)
+- Older results, including those from port monitors, are deleted every night at 03:30 server time. This cannot be undone
+- Monitors, their overall uptime percentages and the up/down events are kept
+- Deleting makes room inside the database file but doesn't shrink it. Use **Compact database** on the Backup & Restore page for that
+
 ### Features
 
 - Clickable status filter badges (Up / Down) on the list page
