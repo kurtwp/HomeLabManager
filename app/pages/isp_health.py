@@ -1,0 +1,302 @@
+"""The ISP Metrics tab of Site Manager: how each internet connection has been doing."""
+
+import asyncio
+from datetime import datetime, timedelta, timezone
+from html import escape
+
+from nicegui import run, ui
+
+from app.pages.theme import chart
+from app.services.isp_health import (
+    Console, Point, Wan, format_seconds, parse, strip, trouble_by_hour, within,
+)
+from app.services.site_manager_service import fetch_devices, fetch_hosts, fetch_isp_metrics
+
+RANGES = {24: "24 hours", 168: "7 days", 720: "30 days"}
+CELL_MINUTES = {24: 15, 168: 60, 720: 240}
+STATES = {  # state: (number on the chart, words, theme colour)
+    "missing": (0, "No data", "raised"),
+    "clear": (1, "Clear", "ok"),
+    "loss": (2, "Packet loss", "warn"),
+    "down": (3, "Down", "bad"),
+}
+WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+HISTORY_ROWS = 50
+LEGEND = {  # small enough for all four states to fit on a phone
+    "type": "piecewise", "dimension": 2, "orient": "horizontal", "top": 0, "left": 0, "padding": 0,
+    "itemWidth": 12, "itemHeight": 12, "itemGap": 5, "textGap": 3, "selectedMode": False,
+}
+
+
+def _local(time: datetime) -> str:
+    """Server time without an offset, which ECharts then shows as it is."""
+    return time.astimezone().strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _when(time: datetime) -> str:
+    return time.astimezone().strftime("%a %b %d, %H:%M")
+
+
+# --- Chart options ---
+
+def line_data(points: list[Point], attribute: str, step_minutes: int) -> list:
+    """[time, value] pairs, with an empty value where readings are missing."""
+    data, previous = [], None
+    for point in points:
+        if previous and point.time - previous > timedelta(minutes=step_minutes * 1.5):
+            data.append([_local(previous + timedelta(minutes=step_minutes)), None])
+        data.append([_local(point.time), getattr(point, attribute)])
+        previous = point.time
+    return data
+
+
+def latency_options(wans: list[Wan], colours: dict[str, str], hours: int, step_minutes: int, now: datetime) -> dict:
+    series = []
+    for wan in wans:
+        for attribute, suffix, width, opacity in (("latency", "average", 2, 1), ("max_latency", "highest", 1, 0.5)):
+            series.append({
+                "type": "line", "name": wan.label, "token": colours[wan.label], "showSymbol": False,
+                "data": line_data(wan.points, attribute, step_minutes),
+                "lineStyle": {"width": width, "opacity": opacity},
+                "tooltip": {":valueFormatter": f"v => v == null ? '—' : v + ' ms {suffix}'"},
+            })
+    return {
+        "legend": {"top": 0, "left": 0, "icon": "roundRect", "itemHeight": 4},
+        "tooltip": {"trigger": "axis"},
+        "grid": {"left": 48, "right": 16, "top": 40, "bottom": 28},
+        "xAxis": {"type": "time", "min": _local(now - timedelta(hours=hours)), "max": _local(now),
+                  "splitLine": {"show": False}},
+        "yAxis": {"type": "value", "min": 0, "axisLabel": {"formatter": "{value} ms"}},
+        "series": series,
+    }
+
+
+def strip_options(wans: list[Wan], hours: int, cell_minutes: int, now: datetime) -> dict:
+    data, times = [], []
+    for row, wan in enumerate(wans):
+        cells = strip(wan.points, hours, cell_minutes, now)
+        times = [_when(c.start) for c in cells]
+        for column, cell in enumerate(cells):
+            number, words, _ = STATES[cell.state]
+            if cell.loss:
+                words += f", up to {cell.loss}% loss"
+            if cell.downtime:
+                words += f", {format_seconds(cell.downtime)} without internet"
+            data.append({"value": [column, row, number, f"{escape(wan.label)}<br>{times[column]}<br>{words}"]})
+    return {
+        "tooltip": {":formatter": "p => p.value[3]"},
+        "grid": {"left": 130, "right": 16, "top": 32, "bottom": 28},
+        "xAxis": {"type": "category", "data": times, "axisTick": {"show": False}},
+        "yAxis": {"type": "category", "data": [w.label for w in wans], "inverse": True,
+                  # Lines between the rows, not borders: on a phone a border would cover the whole cell.
+                  "z": 3, "splitLine": {"show": True, "lineStyle": {"width": 2}},
+                  "axisTick": {"show": False}, "axisLabel": {"width": 115, "overflow": "truncate"}},
+        "visualMap": {
+            **LEGEND,
+            "pieces": [{"value": n, "label": words, "token": token} for n, words, token in STATES.values()],
+        },
+        "series": [{"type": "heatmap", "data": data}],
+    }
+
+
+def hour_options(points: list[Point]) -> dict:
+    data = []
+    for (day, hour), counts in trouble_by_hour(points).items():
+        lines = [f"{WEEKDAYS[day]} {hour:02}:00"]
+        lines += [f"{STATES[state][1]}: {counts[state]}×" for state in ("down", "loss") if counts[state]]
+        data.append({"value": [hour, day, STATES["down" if counts["down"] else "loss"][0], "<br>".join(lines)]})
+    return {
+        "tooltip": {":formatter": "p => p.value[3]"},
+        "grid": {"left": 48, "right": 16, "top": 32, "bottom": 28},
+        "xAxis": {"type": "category", "data": [f"{h:02}" for h in range(24)], "splitArea": {"show": False},
+                  "splitLine": {"show": True}, "axisTick": {"show": False}},
+        "yAxis": {"type": "category", "data": WEEKDAYS, "inverse": True, "splitLine": {"show": True},
+                  "axisTick": {"show": False}},
+        "visualMap": {
+            **LEGEND,
+            "pieces": [{"value": n, "label": words, "token": token}
+                       for n, words, token in (STATES["loss"], STATES["down"])],
+        },
+        "series": [{"type": "heatmap", "data": data, "itemStyle": {"borderWidth": 1}}],
+    }
+
+
+# --- Page ---
+
+def _tile(icon: str, colour: str, value: str, label: str) -> None:
+    with ui.column().classes("items-center gap-0"):
+        ui.icon(icon).classes(f"text-2xl text-{colour}")
+        ui.label(value).classes("font-bold")
+        ui.label(label).classes("text-xs text-gray-500")
+
+
+def _mbps(kbps: float | None) -> str:
+    return f"{kbps // 1000:g} Mbps" if kbps else "—"
+
+
+def _unit(value: float | None, unit: str) -> str:
+    return "—" if value is None else f"{value}{unit}"
+
+
+def _latest(wan: Wan) -> None:
+    point = wan.points[-1]
+    uptime, loss = point.uptime, point.loss
+    up_colour = "gray" if uptime is None else "green" if uptime >= 99 else "orange" if uptime >= 95 else "red"
+    loss_colour = "gray" if loss is None else "green" if loss == 0 else "orange" if loss < 2 else "red"
+    ui.label(wan.label).classes("text-md font-semibold mt-2")
+    with ui.row().classes("gap-6 flex-wrap"):
+        _tile("speed", "green", _unit(point.latency, " ms"), "Latency")
+        _tile("download", "blue", _mbps(point.download_kbps), "Download")
+        _tile("upload", "orange", _mbps(point.upload_kbps), "Upload")
+        _tile("check_circle", up_colour, _unit(uptime, "%"), "Uptime")
+        _tile("error_outline", loss_colour, _unit(loss, "%"), "Packet Loss")
+        _tile("timer_off", "gray", format_seconds(point.downtime), "Downtime")
+    ui.label(f"Latest reading: {_when(point.time)}").classes("text-xs text-gray-400")
+
+
+def _history(wans: list[Wan]) -> None:
+    readings = sorted(((p, w) for w in wans for p in w.points), key=lambda r: r[0].time, reverse=True)
+    names = ["Time", "ISP", "Latency", "Highest", "Packet loss", "Downtime", "Uptime"]
+    columns = [{"name": n, "label": n, "field": n, "align": "left" if n in ("Time", "ISP") else "right"} for n in names]
+    rows = [{
+        "id": i, "Time": _when(p.time), "ISP": w.label, "Latency": _unit(p.latency, " ms"),
+        "Highest": _unit(p.max_latency, " ms"), "Packet loss": _unit(p.loss, "%"),
+        "Downtime": format_seconds(p.downtime), "Uptime": _unit(p.uptime, "%"),
+    } for i, (p, w) in enumerate(readings)]
+    with ui.expansion(f"Readings ({len(rows)})", icon="history").classes("w-full mt-2"):
+        ui.table(columns=columns, rows=rows, row_key="id", pagination=HISTORY_ROWS).classes(
+            "w-full").props("flat bordered dense")
+
+
+def _heading(text: str, note: str = "") -> None:
+    ui.label(text).classes("font-semibold mt-4")
+    if note:
+        ui.label(note).classes("text-xs text-gray-500")
+
+
+async def _version_advice() -> None:
+    ui.separator().classes("my-3")
+    ui.label("Version Requirements:").classes("text-sm font-semibold")
+    ui.label("• UniFi Network Application: 8.3.32 or newer").classes("text-sm")
+    ui.label("• UniFi Site Manager: 3.44.1 or newer").classes("text-sm")
+    ui.separator().classes("my-3")
+    ui.label("Your Current Versions:").classes("text-sm font-semibold")
+    try:
+        hosts = await run.io_bound(fetch_hosts)
+        devices, _ = await run.io_bound(fetch_devices)
+    except Exception:
+        ui.label("• Could not fetch host versions").classes("text-sm text-gray-400")
+        return
+    for host in hosts:
+        state = host.get("reportedState") or {}
+        name = state.get("hostname") or host.get("id", "Unknown")
+        network = next((c.get("version") for c in state.get("controllers") or [] if c.get("name") == "network"), None)
+        update = state.get("firmwareUpdate")
+        system = update.get("currentVersion") if isinstance(update, dict) else None
+        system = system or next(
+            (d.get("version") for d in devices if d.get("_hostName") == name and d.get("isConsole")), None)
+        ui.label(f"• {name}: Network App {network or 'Unknown'}, UniFi OS {system or 'Unknown'}").classes(
+            "text-sm font-mono")
+
+
+async def _host_names() -> dict[str, str]:
+    try:
+        hosts = await run.io_bound(fetch_hosts)
+    except Exception:
+        return {}  # the charts are still useful without names
+    return {h.get("id"): (h.get("reportedState") or {}).get("hostname") for h in hosts}
+
+
+def _console(name: str, console: Console, recent: Console | None, month: Console | None,
+             colours: dict[str, str], hours: int, now: datetime) -> None:
+    """One console's card. ``console`` holds the readings the chosen range is drawn from."""
+    wans = [Wan(w.key, w.label, kept) for w in console.wans if (kept := within(w.points, hours, now))]
+    with ui.card().classes("w-full mt-3"):
+        ui.label(name).classes("text-xl font-semibold")
+        for wan in (recent or console).wans:
+            _latest(wan)
+        if not wans:
+            ui.label("No readings in this range.").classes("text-gray-500 mt-2")
+            return
+        newest = max(w.points[-1].time for w in wans)
+        _heading("Latency", f"Thick line: average. Thin line: highest. Readings up to {_when(newest)}.")
+        chart(latency_options(wans, colours, hours, 5 if hours == 24 else 60, now)).classes("w-full h-64")
+        _heading("Packet loss and downtime")
+        chart(strip_options(wans, hours, CELL_MINUTES[hours], now)).classes("w-full").style(
+            f"height:{70 + 34 * len(wans)}px")
+
+        for wan in month.wans if month else []:
+            points = within(wan.points, 720, now)
+            if not points:
+                continue
+            _heading(f"When {wan.label} has trouble", "Hours with packet loss or downtime over the last 30 days.")
+            if trouble_by_hour(points):
+                chart(hour_options(points)).classes("w-full h-64")
+            else:
+                ui.label("None in the last 30 days.").classes("text-sm text-green")
+        _history(wans)
+
+
+def render_isp_health():
+    """Build the tab. Returns a function that loads it the first time it is called."""
+    state = {"started": False, "five": [], "hourly": [], "names": {}, "hourly_error": ""}
+
+    with ui.row().classes("items-center gap-4"):
+        switch = ui.toggle(RANGES, value=24, on_change=lambda: draw())
+        refresh = ui.button("Refresh", icon="refresh", on_click=lambda: load()).props("flat")
+    container = ui.column().classes("w-full")
+
+    def draw() -> None:
+        five, hourly = state["five"], state["hourly"]
+        if not five and not hourly:
+            return  # nothing loaded yet, or the reason is already on the page
+        container.clear()
+        recent = {c.host_id: c for c in five}
+        month = {c.host_id: c for c in hourly}
+        labels = dict.fromkeys(w.label for c in five + hourly for w in c.wans)
+        colours = {label: f"series{i + 1}" if i < 4 else "muted" for i, label in enumerate(labels)}
+        now = datetime.now(timezone.utc)
+        source = recent if switch.value == 24 else month
+        with container:
+            if state["hourly_error"]:
+                ui.label(f"7 and 30 days are unavailable: {state['hourly_error']}").classes("text-orange")
+            for host in dict.fromkeys([*recent, *month]):
+                _console(state["names"].get(host) or f"{host[:20]}…", source.get(host) or Console(host, []),
+                         recent.get(host), month.get(host), colours, switch.value, now)
+
+    async def load() -> None:
+        state["started"] = True
+        refresh.disable()
+        container.clear()
+        with container, ui.row().classes("items-center gap-3"):
+            ui.spinner(size="lg")
+            ui.label("Loading ISP metrics...").classes("text-sm text-gray-500")
+        state.update(five=[], hourly=[], hourly_error="")  # so the switch can't draw over the spinner
+        try:
+            five, hourly, names = await asyncio.gather(
+                run.io_bound(fetch_isp_metrics, "5m"), run.io_bound(fetch_isp_metrics, "1h"), _host_names())
+            container.clear()
+            with container:
+                if five and "error" in five:
+                    with ui.card().classes("w-full"):
+                        ui.label("ISP Metrics Unavailable").classes("text-lg font-semibold")
+                        ui.label(five["error"]).classes("text-sm text-gray-500")
+                        if five.get("unsupported"):
+                            await _version_advice()
+                    return
+                state.update(five=parse(five), hourly=parse(hourly), names=names, hourly_error=hourly.get("error", ""))
+                if not state["five"] and not state["hourly"]:
+                    ui.label("No ISP metrics available.").classes("text-gray-500")
+            draw()
+        except Exception as e:
+            container.clear()
+            with container:
+                ui.label(f"❌ Error: {e}").classes("text-red")
+        finally:
+            refresh.enable()
+
+    async def load_once() -> None:
+        if not state["started"]:
+            await load()
+
+    return load_once

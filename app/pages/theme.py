@@ -24,6 +24,11 @@ TOKENS = {
     "warn": ("180 83 9", "252 211 77", "251 191 36"),
     "bad": ("190 18 60", "253 164 175", "251 113 133"),
     "pool": ("109 40 217", "196 181 253", "167 139 250"),
+    # Chart lines. Checked for colour blindness and contrast on each theme's cards.
+    "series1": ("37 125 224", "51 140 237", "51 140 237"),
+    "series2": ("244 114 48", "231 102 36", "231 102 36"),
+    "series3": ("0 184 148", "0 168 136", "0 168 136"),
+    "series4": ("242 166 0", "210 142 5", "210 142 5"),
 }
 
 
@@ -217,11 +222,19 @@ def paint_chart(options: dict, theme: str) -> dict:
     """Set a chart's text and line colours for a theme.
 
     ECharts draws on a canvas, so it can't follow the CSS variables by itself.
+    A series or visualMap piece with a ``token`` gets that theme colour.
     """
     index = list(THEMES).index(theme)
-    fg, muted, line, card = (
-        f"rgb({TOKENS[name][index].replace(' ', ',')})" for name in ("fg", "muted", "line", "card")
-    )
+
+    def rgb(name: str) -> str:
+        return f"rgb({TOKENS[name][index].replace(' ', ',')})"
+
+    fg, muted, line, card = (rgb(name) for name in ("fg", "muted", "line", "card"))
+    if "visualMap" in options:
+        options["visualMap"].setdefault("textStyle", {})["color"] = fg
+        for piece in options["visualMap"].get("pieces", []):
+            if "token" in piece:
+                piece["color"] = rgb(piece["token"])
     if "legend" in options:
         options["legend"].setdefault("textStyle", {})["color"] = fg
         options["legend"]["inactiveColor"] = line
@@ -236,6 +249,10 @@ def paint_chart(options: dict, theme: str) -> dict:
             axis.setdefault("axisLine", {}).setdefault("lineStyle", {})["color"] = line
             axis.setdefault("splitLine", {}).setdefault("lineStyle", {})["color"] = line
     for series in options.get("series", []):
+        if "token" in series:
+            series["color"] = rgb(series["token"])
+        if "borderWidth" in series.get("itemStyle", {}):
+            series["itemStyle"]["borderColor"] = card
         if series.get("type") == "pie":
             # ECharts outlines slice labels in white unless told not to
             series.setdefault("label", {}).update(color=fg, textBorderWidth=0)

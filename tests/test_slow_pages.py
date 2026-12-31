@@ -97,7 +97,6 @@ def test_the_address_list_checks_who_is_live_in_the_background(monkeypatch):
     ("Hosts", "Load Hosts", "fetch_hosts", [], "No hosts found."),
     ("Sites", "Load Sites", "fetch_sites", [], "No sites found."),
     ("Devices", "Load Devices", "fetch_devices", ([], []), "No devices found."),
-    ("ISP Metrics", "Load ISP Metrics", "fetch_isp_metrics", {}, "No ISP metrics available."),
 ])
 def test_site_manager_loads_in_the_background(monkeypatch, tab, button, name, result, shown):
     fetch = Fetch(result)
