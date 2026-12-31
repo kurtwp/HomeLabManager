@@ -266,9 +266,9 @@ def site_manager_page():
 
 
 @ui.page("/wall")
-def wall_page(view: str = ""):
+def wall_page(view: str = "", size: str = ""):
     from app.pages.wall import render_wall
-    render_wall(view)
+    render_wall(view, size)
 
 
 @ui.page("/uptime")
