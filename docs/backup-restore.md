@@ -29,6 +29,10 @@ A backup contains the complete SQLite database — everything:
 
 Telephony data is kept in a separate database, `pstn.db`, which is **not** included. Back it up separately.
 
+Also copy these yourself, especially when moving to another machine:
+- `.env` – your settings, API keys and `STORAGE_SECRET`. Keep it private.
+- `archive/` – old ping results, if you archive them on the Uptime page
+
 ## Restoring a Backup
 
 1. Find the backup you want to restore in the list

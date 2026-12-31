@@ -30,6 +30,14 @@ After setup, visiting any page while not authenticated redirects to `/login`:
 
 This also works for bookmarks, such as `/wall?view=mix&size=tv`. A browser stays signed in for 14 days.
 
+**Signed out after every restart?** Set `STORAGE_SECRET` in `.env`. Without it, the app makes up a new one each time it starts. Create a value with this command, add it to `.env`, and restart the app. Everyone signs in once more, and later restarts leave them signed in.
+
+```bash
+python3 -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Keep the value private: it signs the cookies that say who is signed in.
+
 ## Logging Out
 
 Click the **logout icon** (→) in the top-right corner of the header. You'll be redirected to the login page.
@@ -55,7 +63,8 @@ Admins can manage users via **Admin → Users** (`/users`). Viewer users are blo
 ## Security Details
 
 - Passwords are hashed with bcrypt (never stored in plain text)
-- Sessions are stored in NiceGUI's encrypted user storage
+- Each browser gets a signed cookie; who is signed in is kept on the server
+- After signing in, only pages in this app are opened, never an address on another site
 - The login page does not reveal whether a username exists (generic error message)
 - Login attempts are recorded with username, IP address and time
 - Account lockout after 5 failed attempts within 15 minutes (configurable in `auth_service.py`)

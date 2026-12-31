@@ -181,7 +181,7 @@ Copy `.env.example` to `.env` and set your values:
 | `DATABASE_URL` | SQLite database path | `sqlite:///./home_lab_manager.db` |
 | `APP_TITLE` | Browser tab title | `Home Lab Manager` |
 | `APP_PORT` | Web server port | `8080` |
-| `STORAGE_SECRET` | NiceGUI session encryption key | auto-generated |
+| `STORAGE_SECRET` | Signs the sign-in cookies. Set a long random value, or every restart signs everyone out | new at each start |
 | `API_KEY` | REST API key with full access | — |
 | `API_READ_ONLY_KEY` | Optional REST API key that can read but not change anything | — |
 | `UNIFI_API_KEY` | UniFi Network API key | — |

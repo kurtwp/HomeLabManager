@@ -79,7 +79,8 @@ DATABASE_URL=sqlite:///./home_lab_manager.db
 APP_TITLE=Home Lab Manager
 APP_PORT=80
 
-# Set a long random value so sign-ins survive a restart
+# Set a long random value so sign-ins survive a restart. To create one:
+#   python3 -c "import secrets; print(secrets.token_hex(32))"
 STORAGE_SECRET=change_me_to_a_long_random_value
 
 # UniFi Integration (optional — leave defaults if you don't have UniFi)
