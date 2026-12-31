@@ -130,6 +130,7 @@ flowchart LR
 <details>
 <summary><b>📡 Monitoring and alerts</b></summary>
 
+- Monitoring Wall: a read-only, full-screen dashboard for a second monitor, with three views
 - Uptime (ping) and port monitors, with a zipped archive of old results you can browse by day
 - Internet connection health per ISP: latency, uptime, outages and packet loss from the last 24 hours up to a year, with saved history, outage alerts, weekly and monthly reports, and CSV export (UniFi Site Manager)
 - SSL certificate, domain expiry and warranty tracking
