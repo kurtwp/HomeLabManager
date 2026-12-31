@@ -140,7 +140,7 @@ def _mbps(kbps: float | None) -> str:
 
 
 def _unit(value: float | None, unit: str) -> str:
-    return "—" if value is None else f"{value}{unit}"
+    return "—" if value is None else f"{value:g}{unit}"
 
 
 def _latest(wan: Wan) -> None:
@@ -188,17 +188,15 @@ def _missing(seconds: float) -> str:
 
 
 def _scorecard(recent: Console | None, month: Console | None, now: datetime) -> None:
-    """Uptime for each connection, and how they compare. Not affected by the range switch."""
+    """Uptime for each connection. Shows every range, so the range switch doesn't change it."""
     five = {w.key: w for w in recent.wans} if recent else {}
     hourly = {w.key: w for w in month.wans} if month else {}
-    connections: dict[str, list[Reading]] = {}
     rows = []
     for key in sorted({*five, *hourly}):
         label = (hourly.get(key) or five[key]).label
         day = [Reading(p, 5) for p in five[key].points] if key in five else []
         long = combine(hourly[key].points, five[key].points if key in five else []) \
             if key in hourly else []
-        connections[label] = [r for r in long if r.point.time >= now - timedelta(hours=720)]
         shorter = 0
         for hours, words in RANGES.items():
             if hours > 720 and not (long and long[0].point.time < now - timedelta(hours=shorter)):
@@ -218,30 +216,47 @@ def _scorecard(recent: Console | None, month: Console | None, now: datetime) -> 
     _heading("Uptime", "Time without data is not counted as up or down.")
     _table(["ISP", "Range", "Uptime", "Outages", "Longest", "Downtime", "No data"], rows, ("ISP", "Range"))
 
-    if len(connections) < 2 or not all(connections.values()):
+
+def _period(oldest: datetime, hours: int, now: datetime) -> str:
+    """The time the readings really cover: a long range is not full until enough history is saved."""
+    if hours > 720 and oldest > now - timedelta(hours=hours - 24):
+        return f"since {oldest.astimezone():%b %d, %Y}"
+    return f"in the last {RANGES[hours].removeprefix('1 ')}"
+
+
+def _comparison(wans: list[Wan], recent: Console | None, hours: int, now: datetime) -> None:
+    """How the connections compare over the chosen range. ``wans`` holds the readings in it."""
+    if len(wans) < 2:
         return
-    _heading("ISP comparison", "Last 30 days.")
-    measures = {"Average latency": {}, "Highest latency": {}, "Hours with packet loss": {}}
-    for wan in month.wans:
-        points = within(wan.points, 720, now)
-        averages = [p.latency for p in points if p.latency is not None]
-        highest = [p.max_latency for p in points if p.max_latency is not None]
+    five = {w.key: within(w.points, hours, now) for w in recent.wans} if recent else {}
+    connections = {}
+    lossy = "5-minute readings with packet loss" if hours == 24 else "Hours with packet loss"
+    measures = {"Average latency": {}, "Highest latency": {}, lossy: {}}
+    for wan in wans:
+        connections[wan.label] = [Reading(p, 5) for p in wan.points] if hours == 24 \
+            else combine(wan.points, five.get(wan.key, []))
+        averages = [p.latency for p in wan.points if p.latency is not None]
+        highest = [p.max_latency for p in wan.points if p.max_latency is not None]
         measures["Average latency"][wan.label] = f"{sum(averages) / len(averages):.1f} ms" if averages else "—"
         measures["Highest latency"][wan.label] = _unit(max(highest, default=None), " ms")
-        measures["Hours with packet loss"][wan.label] = sum(bool(p.loss) for p in points)
+        measures[lossy][wan.label] = sum(bool(p.loss) for p in wan.points)
+    period = _period(min(w.points[0].time for w in wans), hours, now)
+    words = period.removeprefix("in the ")
+    note = " Hourly readings, used for the longer ranges, average short packet loss away." if hours == 24 else ""
+    _heading("ISP comparison", f"{words[0].upper()}{words[1:]}.{note}")
     _table(["Measure", *connections], [{"Measure": name, **values} for name, values in measures.items()], ("Measure",))
-    ui.label(_together(connections)).classes("text-sm mt-2")
+    ui.label(_together(connections, period)).classes("text-sm mt-2")
 
 
-def _together(connections: dict[str, list[Reading]]) -> str:
+def _together(connections: dict[str, list[Reading]], period: str) -> str:
     down = [label for label, readings in connections.items() if any(r.point.downtime for r in readings)]
     if not down:
-        return "No connection went down in the last 30 days."
+        return f"No connection went down {period}."
     together = down_together(list(connections.values()))
     if together:
-        return (f"All connections had downtime in the same reading {together}× in the last 30 days. "
-                "Hourly readings can't show whether it was at the same minute.")
-    return f"{' and '.join(down)} went down, but never all connections at once in the last 30 days."
+        return (f"All connections had downtime in the same reading {together}× {period}. "
+                "Readings can't show whether it was at the same minute.")
+    return f"{' and '.join(down)} went down, but never all connections at once {period}."
 
 
 def _incidents(wans: list[Wan], recent: Console | None, hours: int, now: datetime) -> None:
@@ -335,6 +350,7 @@ def _console(name: str, console: Console, recent: Console | None, month: Console
         for wan in (recent or console).wans:
             _latest(wan)
         _scorecard(recent, month, now)
+        _comparison(wans, recent, hours, now)
         if not wans:
             ui.label("No readings in this range.").classes("text-gray-500 mt-2")
             return
