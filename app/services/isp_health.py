@@ -132,16 +132,21 @@ class Reading:
 
 
 @dataclass
-class Outage:
-    start: datetime  # start of the first reading with downtime
+class Incident:
+    start: datetime  # start of the first reading with trouble
     end: datetime  # end of the last one
     downtime: float  # seconds
+    loss: float  # percent, the worst reading
+
+    @property
+    def state(self) -> str:
+        return "down" if self.downtime else "loss"
 
 
 @dataclass
 class Score:
     uptime: float | None  # percent, None without readings
-    outages: list[Outage]
+    outages: list[Incident]
     downtime: float  # seconds
     missing: float  # seconds without readings
 
@@ -157,18 +162,33 @@ def combine(hourly: list[Point], five: list[Point]) -> list[Reading]:
     return readings + [Reading(p, 5) for p in five if not published or p.time >= published]
 
 
-def find_outages(readings: list[Reading]) -> list[Outage]:
-    """Back-to-back readings with downtime count as one outage."""
-    found: list[Outage] = []
+def log_readings(hourly: list[Point], five: list[Point]) -> list[Reading]:
+    """Like combine, but the 5-minute readings only add outages.
+
+    They catch short packet loss that hourly ones average away, so the last hours would look worse.
+    """
+    return [r for r in combine(hourly, five) if r.minutes == 60 or r.point.downtime]
+
+
+def find_incidents(readings: list[Reading], states: tuple[str, ...] = ("loss", "down")) -> list[Incident]:
+    """Back-to-back readings in one of these states count as one incident."""
+    found: list[Incident] = []
     for reading in readings:
-        if not reading.point.downtime:
+        point = reading.point
+        if point.state not in states:
             continue
-        if found and found[-1].end == reading.point.time:
-            found[-1].end = reading.end
-            found[-1].downtime += reading.point.downtime
+        if found and found[-1].end == point.time:
+            last = found[-1]
+            last.end = reading.end
+            last.downtime += point.downtime or 0
+            last.loss = max(last.loss, point.loss or 0)
         else:
-            found.append(Outage(reading.point.time, reading.end, reading.point.downtime))
+            found.append(Incident(point.time, reading.end, point.downtime or 0, point.loss or 0))
     return found
+
+
+def find_outages(readings: list[Reading]) -> list[Incident]:
+    return find_incidents(readings, ("down",))
 
 
 def score(readings: list[Reading], hours: int, now: datetime) -> Score:

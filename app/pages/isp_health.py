@@ -8,8 +8,8 @@ from nicegui import run, ui
 
 from app.pages.theme import chart
 from app.services.isp_health import (
-    Console, Point, Reading, Wan, combine, down_together, format_seconds, parse, score, strip,
-    trouble_by_hour, within,
+    Console, Incident, Point, Reading, Wan, combine, down_together, find_incidents, format_seconds,
+    log_readings, parse, score, strip, trouble_by_hour, within,
 )
 from app.services.site_manager_service import fetch_devices, fetch_hosts, fetch_isp_metrics
 
@@ -23,6 +23,10 @@ STATES = {  # state: (number on the chart, words, theme colour)
 }
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 HISTORY_ROWS = 50
+INCIDENT_ROWS = 10
+WHAT = """<span v-if="props.row.What === 'Outage'" class="text-red font-bold">
+    <q-icon name="cloud_off" class="q-mr-xs" />{{ props.row.What }}</span>
+    <span v-else>{{ props.row.What }}</span>"""  # an incident table cell, where outages stand out
 LEGEND = {  # small enough for all four states to fit on a phone
     "type": "piecewise", "dimension": 2, "orient": "horizontal", "top": 0, "left": 0, "padding": 0,
     "itemWidth": 12, "itemHeight": 12, "itemGap": 5, "textGap": 3, "selectedMode": False,
@@ -169,9 +173,10 @@ def _history(wans: list[Wan]) -> None:
             "w-full").props("flat bordered dense")
 
 
-def _table(names: list[str], rows: list[dict], left: tuple[str, ...]) -> None:
+def _table(names: list[str], rows: list[dict], left: tuple[str, ...], per_page: int | None = None) -> ui.table:
     columns = [{"name": n, "label": n, "field": n, "align": "left" if n in left else "right"} for n in names]
-    ui.table(columns=columns, rows=[{"id": i, **row} for i, row in enumerate(rows)], row_key="id").classes(
+    return ui.table(columns=columns, rows=[{"id": i, **row} for i, row in enumerate(rows)], row_key="id",
+                    pagination=per_page if per_page and len(rows) > per_page else None).classes(
         "w-full").props("flat bordered dense wrap-cells")
 
 
@@ -219,18 +224,66 @@ def _scorecard(recent: Console | None, month: Console | None, now: datetime) -> 
         measures["Highest latency"][wan.label] = _unit(max(highest, default=None), " ms")
         measures["Hours with packet loss"][wan.label] = sum(bool(p.loss) for p in points)
     _table(["Measure", *connections], [{"Measure": name, **values} for name, values in measures.items()], ("Measure",))
-    ui.label(_backup_check(connections)).classes("text-sm mt-2")
+    ui.label(_together(connections)).classes("text-sm mt-2")
 
 
-def _backup_check(connections: dict[str, list[Reading]]) -> str:
+def _together(connections: dict[str, list[Reading]]) -> str:
     down = [label for label, readings in connections.items() if any(r.point.downtime for r in readings)]
     if not down:
-        return "Backup check: no connection went down, so there was no outage to test the backup."
+        return "No connection went down in the last 30 days."
     together = down_together(list(connections.values()))
     if together:
-        return (f"Backup check: all connections had downtime in the same reading {together}×. "
+        return (f"All connections had downtime in the same reading {together}× in the last 30 days. "
                 "Hourly readings can't show whether it was at the same minute.")
-    return f"Backup check: {' and '.join(down)} went down, but never all connections at once."
+    return f"{' and '.join(down)} went down, but never all connections at once in the last 30 days."
+
+
+def _span(incident: Incident) -> str:
+    start, end = incident.start.astimezone(), incident.end.astimezone()
+    return f"{_when(start)}–{end:%H:%M}" if start.date() == end.date() else f"{_when(start)} – {_when(end)}"
+
+
+def _incidents(wans: list[Wan], recent: Console | None, hours: int, now: datetime) -> None:
+    """Every outage and packet loss in the range, newest first."""
+    five = {w.key: within(w.points, hours, now) for w in recent.wans} if recent else {}
+    found: list[tuple[Incident, str]] = []
+    for wan in wans:
+        readings = [Reading(p, 5) for p in wan.points] if hours == 24 else log_readings(wan.points, five.get(wan.key, []))
+        found += [(incident, wan.label) for incident in find_incidents(readings)]
+    found.sort(key=lambda f: f[0].start, reverse=True)
+
+    detail = "5-minute" if hours == 24 else "hourly"
+    _heading("Incidents", f"From {detail} readings, so the times are to the nearest {'5 minutes' if hours == 24 else 'hour'}.")
+    if not found:
+        ui.label("No outages or packet loss in this range.").classes("text-sm text-green")
+        return
+    outages = [incident for incident, _ in found if incident.state == "down"]
+    summary = "No outages."
+    if outages:
+        summary = f"{len(outages)} outage{'s' if len(outages) > 1 else ''}, the latest on {_when(outages[0].start)}."
+    if losses := len(found) - len(outages):
+        summary += f" Packet loss {losses}×."
+    ui.label(summary).classes("text-sm")
+    rows = [{
+        "When": _span(incident), "ISP": label, "What": "Outage" if incident.state == "down" else "Packet loss",
+        "Lasted": format_seconds(incident.downtime) if incident.state == "down"
+        else f"up to {_length(incident.end - incident.start)}",
+        "Worst loss": f"{incident.loss}%" if incident.loss else "—",
+    } for incident, label in found]
+    table = _table(["When", "ISP", "What", "Lasted", "Worst loss"], rows, ("When", "ISP", "What"), INCIDENT_ROWS)
+    table.props(':grid="Quasar.Screen.lt.sm"')  # cards on a phone, where five columns don't fit
+    table.add_slot("body-cell-What", f'<q-td :props="props">{WHAT}</q-td>')
+    table.add_slot("item", f"""
+        <div class="col-12 q-py-sm" style="border-bottom:1px solid rgb(var(--line))">
+            <div class="row justify-between"><span>{{{{ props.row.When }}}}</span>{WHAT}</div>
+            <div class="text-xs text-gray-500">{{{{ props.row.ISP }}}}, {{{{ props.row.Lasted }}}}<span
+                v-if="props.row['Worst loss'] !== '—'">, worst loss {{{{ props.row['Worst loss'] }}}}</span></div>
+        </div>""")
+
+
+def _length(span: timedelta) -> str:
+    hours, minutes = divmod(int(span.total_seconds()) // 60, 60)
+    return " ".join([f"{hours} h"] * bool(hours) + [f"{minutes} min"] * bool(minutes))
 
 
 def _heading(text: str, note: str = "") -> None:
@@ -290,6 +343,7 @@ def _console(name: str, console: Console, recent: Console | None, month: Console
         _heading("Packet loss and downtime")
         chart(strip_options(wans, hours, CELL_MINUTES[hours], now)).classes("w-full").style(
             f"height:{70 + 34 * len(wans)}px")
+        _incidents(wans, recent, hours, now)
 
         for wan in month.wans if month else []:
             points = within(wan.points, 720, now)

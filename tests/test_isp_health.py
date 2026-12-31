@@ -151,11 +151,28 @@ def test_five_minute_readings_fill_the_hours_not_published_yet():
     assert isp_health.score(combined, 24, NOW).downtime == 60
 
 
-def test_backup_check():
+def test_down_together():
     up, down = readings(60, reading(120), reading(60)), readings(60, reading(120, downtime=5), reading(60))
-    assert "no connection went down" in page._backup_check({"A": up, "B": up})
-    assert "A went down, but never all" in page._backup_check({"A": down, "B": up})
-    assert "in the same reading 1×" in page._backup_check({"A": down, "B": down})
+    assert "No connection went down" in page._together({"A": up, "B": up})
+    assert "A went down, but never all" in page._together({"A": down, "B": up})
+    assert "in the same reading 1×" in page._together({"A": down, "B": down})
+
+
+# --- Incident log ---
+
+def test_back_to_back_trouble_is_one_incident_and_any_downtime_makes_it_an_outage():
+    first, second = isp_health.find_incidents(readings(
+        5, reading(30, packetLoss=2), reading(25, downtime=40, packetLoss=7), reading(20), reading(15, packetLoss=1)))
+    assert (first.state, first.downtime, first.loss) == ("down", 40, 7)
+    assert (first.start, first.end) == (NOW - timedelta(minutes=30), NOW - timedelta(minutes=20))
+    assert (second.state, second.downtime, second.loss) == ("loss", 0, 1)
+
+
+def test_unpublished_hours_add_outages_but_not_packet_loss_to_the_log():
+    hourly = points(reading(180, packetLoss=1), reading(120))
+    five = points(reading(90, packetLoss=9), reading(30, packetLoss=2), reading(10, downtime=60))
+    assert [(r.minutes, r.point.state) for r in isp_health.log_readings(hourly, five)] == [
+        (60, "loss"), (60, "clear"), (5, "down")]
 
 
 # --- Charts ---
@@ -265,7 +282,7 @@ def test_the_scorecard_and_comparison(monkeypatch):
     now = datetime.now(timezone.utc)
 
     async def steps(user):
-        await user.should_see("Spectrum went down, but never all connections at once.")
+        await user.should_see("Spectrum went down, but never all connections at once in the last 30 days.")
         uptime, comparison = [t.rows for t in user.find(kind=ui.table).elements if t.rows and
                               ("Range" in t.rows[0] or "Measure" in t.rows[0])]
         if "Measure" in uptime[0]:
@@ -285,4 +302,42 @@ def test_one_connection_has_a_scorecard_but_no_comparison(monkeypatch):
         await user.should_not_see("ISP comparison")
 
     data = payload(reading(60, now=now))
+    open_tab(monkeypatch, data, data, steps)
+
+
+def incident_rows(user):
+    return [t.rows for t in user.find(kind=ui.table).elements if t.rows and "What" in t.rows[0]]
+
+
+def test_the_incident_log_is_newest_first_and_counts_outages(monkeypatch):
+    now = datetime.now(timezone.utc)
+    five = payload(reading(200, now=now, downtime=90), reading(100, now=now, packetLoss=3), reading(5, now=now))
+
+    async def steps(user):
+        await user.should_see("1 outage, the latest on")
+        [rows] = incident_rows(user)
+        assert [(r["What"], r["Lasted"], r["Worst loss"]) for r in rows] == [
+            ("Packet loss", "up to 5 min", "3%"), ("Outage", "1 min 30 s", "—")]
+
+    open_tab(monkeypatch, five, {"data": []}, steps)
+
+
+def test_a_new_outage_is_in_the_30_day_log_before_the_hour_is_published(monkeypatch):
+    now = datetime.now(timezone.utc)
+
+    async def steps(user):
+        [switch] = user.find(kind=ui.toggle).elements
+        switch.value = 720
+        await asyncio.sleep(0.1)
+        [rows] = incident_rows(user)
+        assert [r["What"] for r in rows] == ["Outage"]
+
+    open_tab(monkeypatch, payload(reading(10, now=now, downtime=90)), payload(reading(240, now=now)), steps)
+
+
+def test_no_incidents_says_so(monkeypatch):
+    async def steps(user):
+        await user.should_see("No outages or packet loss in this range.")
+
+    data = payload(reading(60, now=datetime.now(timezone.utc)))
     open_tab(monkeypatch, data, data, steps)
