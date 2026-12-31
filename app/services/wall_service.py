@@ -31,6 +31,17 @@ STALE = timedelta(minutes=30)
 
 
 @dataclass
+class Host:
+    """An address on the map."""
+    state: str  # up, quiet or down
+    name: str = ""  # of the monitor when it is down
+    address: str = ""
+    label: str = ""
+    seen: datetime | None = None
+    id: int = 0
+
+
+@dataclass
 class Net:
     id: int
     name: str
@@ -38,7 +49,7 @@ class Net:
     used: int
     free: int
     percent: float
-    hosts: list[tuple[str, str]] = field(default_factory=list)  # (up, quiet or down; name if down)
+    hosts: list[Host] = field(default_factory=list)
 
 
 @dataclass
@@ -154,10 +165,10 @@ def _networks(session: Session, down: dict[str, str]) -> list[Net]:
     nets = []
     for network in get_all_networks(session):
         use = get_network_utilization(session, network.id)
-        rows = session.query(IPAddress.address, IPAddress.status) \
+        rows = session.query(IPAddress.id, IPAddress.address, IPAddress.hostname, IPAddress.status, IPAddress.last_seen) \
             .filter(IPAddress.network_id == network.id).order_by(IPAddress.id)
-        hosts = [("down", down[address]) if address in down else ("quiet" if status == IPStatus.INACTIVE else "up", "")
-                 for address, status in rows]
+        hosts = [Host("down" if r.address in down else "quiet" if r.status == IPStatus.INACTIVE else "up",
+                      down.get(r.address, ""), r.address, r.hostname or "", r.last_seen, r.id) for r in rows]
         nets.append(Net(network.id, network.name, network.cidr, use.get("used", 0), max(use.get("free", 0), 0),
                         min(use.get("utilization_percent", 0), 100), hosts))
     return nets

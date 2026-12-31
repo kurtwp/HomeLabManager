@@ -13,6 +13,7 @@ from app.services.auth_service import (
     change_password,
     get_login_history,
 )
+from app.utils.formatters import format_timestamp
 
 
 def render_user_management():
@@ -70,7 +71,7 @@ def render_user_management():
                     "username": u.username,
                     "role": u.role,
                     "status": "Active" if u.is_active else "Inactive",
-                    "last_login": u.last_login.strftime("%Y-%m-%d %H:%M") if u.last_login else "Never",
+                    "last_login": format_timestamp(u.last_login, "%Y-%m-%d %H:%M") if u.last_login else "Never",
                     "actions": "",
                 })
             users_table.rows = rows
@@ -181,7 +182,7 @@ def render_user_management():
                     rows=[
                         {
                             "id": a.id,
-                            "time": a.timestamp.strftime("%Y-%m-%d %H:%M:%S") if a.timestamp else "—",
+                            "time": format_timestamp(a.timestamp, "%Y-%m-%d %H:%M:%S") if a.timestamp else "—",
                             "username": a.username,
                             "status": "✅ Success" if a.success else "❌ Failed",
                         }

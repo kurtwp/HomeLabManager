@@ -5,6 +5,7 @@ from nicegui import ui
 from sqlalchemy.orm import Session
 
 from app.models.note import Note
+from app.utils.formatters import format_timestamp
 
 
 def render_notes(session: Session, entity_type: str, entity_id: int):
@@ -44,7 +45,7 @@ def render_notes(session: Session, entity_type: str, entity_id: int):
                     ui.label("No notes yet.").classes("text-sm text-gray-500 italic")
                 else:
                     for note in notes:
-                        timestamp = note.created_at.strftime("%Y-%m-%d %H:%M") if note.created_at else ""
+                        timestamp = format_timestamp(note.created_at, "%Y-%m-%d %H:%M") if note.created_at else ""
                         with ui.expansion(
                             f"{timestamp} — {note.title}",
                             icon="description",

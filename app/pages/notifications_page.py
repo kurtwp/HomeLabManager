@@ -14,6 +14,7 @@ from app.services.notification_service import (
 )
 from app.pages.layout import page_layout
 from app.services.permissions import admin_only
+from app.utils.formatters import format_timestamp
 
 
 def render_notifications():
@@ -204,7 +205,7 @@ NOTIFY_PUSHOVER_USER=your_user_key""", language="bash").classes("w-full")
             rows = [
                 {
                     "id": log.id,
-                    "time": log.timestamp.strftime("%Y-%m-%d %H:%M:%S") if log.timestamp else "—",
+                    "time": format_timestamp(log.timestamp, "%Y-%m-%d %H:%M:%S") if log.timestamp else "—",
                     "channel": log.channel,
                     "subject": log.subject[:60],
                     "status": "✅" if log.success else f"❌ {log.error or ''}",

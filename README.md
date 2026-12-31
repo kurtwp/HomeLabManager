@@ -44,7 +44,7 @@ Home Lab Manager is a self-hosted IPAM and equipment tracker that writes your ne
 ## 📸 The tour
 
 ### The Monitoring Wall
-Leave it open and glance at it. Every dot is an address, and when one you monitor goes down, it lights up with its name. It only shows things, so a viewer account is all the screen needs.
+Leave it open and glance at it. Every dot is an address, and when one you monitor goes down, it lights up with its name. Point at a dot to see what it is, or click to open it. It only shows things, so a viewer account is all the screen needs.
 
 <img src="assets/readme/wall-mix.webp" alt="Monitoring Wall, Mix view: a glowing map of 101 addresses with backup-box marked as down, surrounded by what needs attention, gateway load, recent changes, upcoming expiry dates, network use, internet latency and ping times">
 

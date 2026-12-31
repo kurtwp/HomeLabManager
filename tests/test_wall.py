@@ -100,7 +100,7 @@ def test_a_down_monitor_marks_its_address_but_a_closed_port_does_not(db_session)
     add_monitor(db_session, "nas", "down", ip_address="10.0.0.1")
     add_monitor(db_session, "web", "down", ip_address="10.0.0.2", monitor_type="port", port=80)
     [net] = service.read_local(db_session, NOW).networks
-    assert net.hosts == [("down", "nas"), ("up", ""), ("quiet", "")]
+    assert [(h.state, h.name) for h in net.hosts] == [("down", "nas"), ("up", ""), ("quiet", "")]
 
 
 def test_what_expires_first_is_first_and_unknown_dates_are_left_out(db_session):
@@ -178,7 +178,7 @@ def test_names_from_the_network_cannot_add_markup(db_session):
 
 
 def test_the_map_keeps_the_biggest_networks_and_puts_them_outside():
-    nets = [service.Net(i, f"n{i}", "", used, 0, 0, [("up", "x")] * used) for i, used in enumerate([9, 1, 8, 2, 7, 3, 400])]
+    nets = [service.Net(i, f"n{i}", "", used, 0, 0, [service.Host("up")] * used) for i, used in enumerate([9, 1, 8, 2, 7, 3, 400])]
     shown = [net.name for net, _ in wall.on_map(nets)]
     assert shown == ["n0", "n2", "n3", "n4", "n5", "n6"]  # n1 is the smallest
     data = service.Local(NOW, networks=nets)
@@ -187,10 +187,23 @@ def test_the_map_keeps_the_biggest_networks_and_puts_them_outside():
 
 
 def test_a_ring_shows_every_down_device_even_when_dots_are_shared():
-    hosts = [("up", "x")] * 200 + [("down", "nas")]
+    hosts = [service.Host("up")] * 200 + [service.Host("down", "nas")]
     dots, each = wall._dots(service.Net(1, "n", "", 201, 0, 0, hosts), 118)
     assert each > 1
-    assert [name for state, name in dots if state == "down"] == ["nas"]
+    assert [name for state, name, _ in dots if state == "down"] == ["nas"]
+
+
+def test_a_dot_says_what_it_is_and_opens_its_address(db_session):
+    network = add_network(db_session, hosts=1, hostname="nas", last_seen=ago(hours=2))
+    data = service.read_local(db_session, NOW)
+    [host] = data.networks[0].hosts
+    page = wall._map(data)
+    assert 'data-tip="nas\n10.0.0.1 on LAN\nActive, last seen 2 hours ago"' in page
+    assert f'href="/ips/{host.id}"' in page
+    assert wall._about(data.networks[0], [service.Host("quiet", address="10.0.0.9")], NOW) == "No name recorded\n10.0.0.9 on LAN\nInactive"
+    several = [service.Host("up", address=f"10.0.0.{i}", label="x") for i in range(9)] + [service.Host("down", "nas", "10.0.0.9")]
+    assert wall._about(data.networks[0], several, NOW).splitlines()[::9] == ["10 addresses on LAN", "and 2 more"]
+    assert f'href="/networks/{network.id}"' in wall._spot(data.networks[0], several, 1, 1, NOW)
 
 
 @pytest.mark.parametrize("total", [1, 24, 60, 61, 200])

@@ -5,6 +5,7 @@ from nicegui import ui
 from app.database.db import get_session_direct as get_session
 from app.models.note import Note
 from app.pages.layout import page_layout
+from app.utils.formatters import format_timestamp
 
 
 def render_archived_notes():
@@ -73,7 +74,7 @@ def render_archived_notes():
                                         if note.archived_hostname:
                                             ui.badge(note.archived_hostname).props("color=gray outline").classes("text-xs")
                                         ui.label(
-                                            note.created_at.strftime("%Y-%m-%d %H:%M") if note.created_at else "—"
+                                            format_timestamp(note.created_at, "%Y-%m-%d %H:%M") if note.created_at else "—"
                                         ).classes("text-xs text-gray-400")
 
                             ui.button(

@@ -16,6 +16,7 @@ from app.database.db import get_session_direct as get_session
 from app.pages.layout import page_layout
 from app.pages.job_status import job_status, start_job
 from app.services.permissions import admin_only
+from app.utils.formatters import format_timestamp
 
 
 def render_firmware():
@@ -89,7 +90,7 @@ def render_firmware():
                 rows = [
                     {
                         "id": h.id,
-                        "time": h.detected_at.strftime("%Y-%m-%d %H:%M") if h.detected_at else "—",
+                        "time": format_timestamp(h.detected_at, "%Y-%m-%d %H:%M") if h.detected_at else "—",
                         "device": h.device_name,
                         "old": h.old_version or "—",
                         "arrow": "→",
@@ -169,7 +170,7 @@ def render_firmware():
                             "app": c.controller_name.capitalize(),
                             "version": c.current_version or "—",
                             "checked": (
-                                c.last_checked.strftime("%Y-%m-%d %H:%M")
+                                format_timestamp(c.last_checked, "%Y-%m-%d %H:%M")
                                 if c.last_checked else "Never"
                             ),
                         }
@@ -244,7 +245,7 @@ def render_firmware():
                             "model": fw.model or "—",
                             "version": fw.current_version or "—",
                             "checked": (
-                                fw.last_checked.strftime("%Y-%m-%d %H:%M")
+                                format_timestamp(fw.last_checked, "%Y-%m-%d %H:%M")
                                 if fw.last_checked else "Never"
                             ),
                         }

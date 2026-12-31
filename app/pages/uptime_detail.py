@@ -13,6 +13,7 @@ from app.services.uptime_service import (
 from app.pages.layout import page_layout
 from app.pages.ping_history import render_ping_history
 from app.pages.theme import chart
+from app.utils.formatters import format_timestamp
 
 
 def render_uptime_detail(monitor_id: int):
@@ -66,7 +67,7 @@ def render_uptime_detail(monitor_id: int):
                             ui.html(
                                 f'<div style="width:8px; height:28px; background:{color}; '
                                 f'border-radius:2px; margin:0 1px;" '
-                                f'title="{ping.timestamp.strftime("%H:%M:%S") if ping.timestamp else ""}'
+                                f'title="{format_timestamp(ping.timestamp, "%H:%M:%S") if ping.timestamp else ""}'
                                 f' — {"UP" if ping.is_up else "DOWN"}'
                                 f'{f" ({ping.latency_ms:.1f}ms)" if ping.latency_ms else ""}"></div>'
                             )
@@ -155,7 +156,7 @@ def render_uptime_detail(monitor_id: int):
                     latencies = []
 
                     for ping in history:
-                        time_str = ping.timestamp.strftime("%H:%M:%S") if ping.timestamp else ""
+                        time_str = format_timestamp(ping.timestamp, "%H:%M:%S") if ping.timestamp else ""
                         timestamps.append(time_str)
                         if ping.is_up and ping.latency_ms:
                             latencies.append(round(ping.latency_ms, 1))
@@ -276,7 +277,7 @@ def render_uptime_detail(monitor_id: int):
                     with ui.row().classes("items-center gap-2 mb-1"):
                         ui.icon("circle").classes(f"text-xs text-{ev_color}")
                         ui.label(
-                            event.timestamp.strftime("%Y-%m-%d %H:%M:%S") if event.timestamp else "—"
+                            format_timestamp(event.timestamp, "%Y-%m-%d %H:%M:%S") if event.timestamp else "—"
                         ).classes("text-xs text-gray-400 w-40")
                         ui.badge(event.event_type.upper()).props(f"color={ev_color}").classes("text-xs")
                         if event.details:

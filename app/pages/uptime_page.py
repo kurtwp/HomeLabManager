@@ -14,6 +14,7 @@ from app.services.oui_service import lookup_manufacturer
 from app.pages.layout import page_layout
 from app.services.permissions import admin_only, can_write
 from app.services.retention_service import KEEP_OPTIONS, count_older, get_keep_days, last_result, set_keep_days
+from app.utils.formatters import format_timestamp
 
 
 def _retention(session) -> None:
@@ -184,7 +185,7 @@ def render_uptime():
                             with ui.row().classes("items-center gap-4"):
                                 ui.label(f"Checks: {host.total_checks}").classes("text-xs text-gray-400")
                                 ui.label(
-                                    f"Last: {host.last_check.strftime('%H:%M:%S') if host.last_check else 'Never'}"
+                                    f"Last: {format_timestamp(host.last_check, '%H:%M:%S') if host.last_check else 'Never'}"
                                 ).classes("text-xs text-gray-400")
                                 monitor_type = getattr(host, 'monitor_type', 'ping') or 'ping'
                                 if monitor_type == "port" and getattr(host, 'port', None):

@@ -39,6 +39,7 @@ What needs you is always shown, three at a time. Each browser remembers its own 
 
 - Each ring is a network, in the same colour as its ring under **Networks on the map**. The network with the most addresses is outermost.
 - Each dot is an address you have recorded. On a full ring, one dot stands for a few. Faint dots are inactive addresses.
+- Point at a dot to see its name, address and network, and when it was last seen. Click it to open that address. Where a dot stands for a few addresses, it lists them and opens the network instead.
 - A dot lights up when an enabled ping monitor for that address is down, with the monitor's name beside it. Up to four names are shown.
 - Up to six networks are drawn, the biggest first.
 

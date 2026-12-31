@@ -81,7 +81,7 @@ Changes to tags and documentation articles are not logged. Neither are bulk **De
 | Old Values | JSON of previous values (for updates and deletes) |
 | New Values | JSON of new values (for creates and updates) |
 | Comment | Optional annotation |
-| Timestamp | UTC time of the change |
+| Timestamp | Time of the change, in the server's local time |
 
 ## Important Notes
 

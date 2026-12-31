@@ -12,6 +12,7 @@ from app.services.uptime_service import (
 )
 from app.pages.layout import page_layout
 from app.services.permissions import admin_only
+from app.utils.formatters import format_timestamp
 
 
 def render_port_monitor():
@@ -90,7 +91,7 @@ def render_port_monitor():
                             with ui.row().classes("items-center gap-4"):
                                 ui.label(f"Checks: {host.total_checks}").classes("text-xs text-gray-400")
                                 ui.label(
-                                    f"Last: {host.last_check.strftime('%H:%M:%S') if host.last_check else 'Never'}"
+                                    f"Last: {format_timestamp(host.last_check, '%H:%M:%S') if host.last_check else 'Never'}"
                                 ).classes("text-xs text-gray-400")
                                 ui.label(f"Every {host.check_interval}s").classes("text-xs text-gray-400")
 

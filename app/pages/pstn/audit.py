@@ -5,6 +5,7 @@ from nicegui import ui
 from app.database.pstn_db import get_pstn_session_direct as get_session
 from app.services.pstn_service import get_pstn_audit_log
 from app.pages.layout import page_layout
+from app.utils.formatters import format_timestamp
 
 
 ACTION_COLORS = {
@@ -75,7 +76,7 @@ def render_pstn_audit():
                 rows = [
                     {
                         "id": e.id,
-                        "timestamp": e.timestamp.strftime("%Y-%m-%d %H:%M:%S") if e.timestamp else "—",
+                        "timestamp": format_timestamp(e.timestamp, "%Y-%m-%d %H:%M:%S") if e.timestamp else "—",
                         "action": e.action,
                         "entity_type": e.entity_type,
                         "entity_id": e.entity_id,
