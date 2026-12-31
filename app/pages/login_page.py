@@ -14,10 +14,11 @@ from app.services.auth_service import (
     MAX_FAILED_ATTEMPTS,
     LOCKOUT_MINUTES,
 )
+from app.services.permissions import safe_return
 
 
-def render_login():
-    """Render the login page."""
+def render_login(target: str = ""):
+    """Render the login page. ``target`` is the page to open afterwards."""
     # If no users exist, show setup instead
     session = get_session()
     if get_user_count(session) == 0:
@@ -82,7 +83,7 @@ def render_login():
                         app.storage.user["username"] = uname
                         app.storage.user["role"] = urole
                         app.storage.user["user_id"] = uid
-                        ui.navigate.to("/")
+                        ui.navigate.to(safe_return(target))
                     else:
                         session.close()
                         error_label.text = "Invalid username or password"

@@ -14,6 +14,8 @@ The scheduler and the REST API (which has its own API key) are not restricted.
 
 import functools
 import inspect
+import re
+from urllib.parse import quote
 
 from nicegui import app, storage, ui
 from sqlalchemy import event
@@ -183,6 +185,19 @@ def redirect_for(path: str, role: str) -> str | None:
     return None
 
 
+def safe_return(target: str) -> str:
+    """The page to open after signing in: only ever one in this app, because the address can be crafted."""
+    if not re.fullmatch(r"/[!-~]*", target) or target.startswith(("//", "/login")) or "\\" in target:
+        return "/"
+    return target
+
+
+def login_address(target: str) -> str:
+    """The sign-in page, remembering where the visitor was going."""
+    target = safe_return(target)
+    return "/login" if target == "/" else f"/login?next={quote(target, safe='/')}"
+
+
 class AuthMiddleware(BaseHTTPMiddleware):
     """Turn visitors away before the page is built."""
 
@@ -190,6 +205,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         if not path.startswith(_PUBLIC_PREFIXES):
             target = redirect_for(path, current_role())
+            if target == "/login" and request.method == "GET":
+                query = request.url.query
+                target = login_address(request.url.path + (f"?{query}" if query else ""))
             if target:
                 return RedirectResponse(target)
         return await call_next(request)

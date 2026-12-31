@@ -26,7 +26,9 @@ After setup, visiting any page while not authenticated redirects to `/login`:
 
 1. Enter your username and password
 2. Press Enter or click "Sign In"
-3. You're redirected to the Dashboard
+3. The page you asked for opens, or the Dashboard if you didn't ask for one
+
+This also works for bookmarks, such as `/wall?view=mix&size=tv`. A browser stays signed in for 14 days.
 
 ## Logging Out
 
