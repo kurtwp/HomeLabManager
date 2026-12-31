@@ -4,6 +4,7 @@ from urllib.parse import quote
 
 from nicegui import context, ui
 
+from app.pages.about import menu_version
 from app.pages.theme import apply_theme, theme_switcher
 from app.services.permissions import ADMIN_ONLY_PATHS, can_write
 
@@ -161,6 +162,7 @@ def _drawer(admin: bool):
             _nav_link(target, icon, label, "true" if current else "")
             if target == "/devices" and current:
                 _device_type_links()
+        menu_version(admin)
     return drawer
 
 
