@@ -27,6 +27,8 @@ Home Lab Manager is a self-hosted IPAM and equipment tracker that writes your ne
 
 <p align="center"><sub>Every screenshot here shows a made-up demo network.</sub></p>
 
+<p align="center">🆕 <b><a href="#the-monitoring-wall">The Monitoring Wall</a></b>: your whole network on a second monitor, or the living room TV.</p>
+
 ## ✨ Why you might keep it open
 
 | Feature | What it does for you |
@@ -36,8 +38,35 @@ Home Lab Manager is a self-hosted IPAM and equipment tracker that writes your ne
 | 🕰️ **It remembers** | Who has had each address over the last 30 days, and which services answer on it. |
 | 🎯 **It finds you a free address** | Checked against records, past use, ping, common ports and ARP before it is offered. |
 | 💥 **It answers "what if this switch dies?"** | A map drawn from UniFi port data lists the devices and services you would lose. |
+| 📺 **It fills a spare screen** | A read-only wall for a second monitor or a TV: what needs you, every address, internet and ping times. |
+| 🌍 **It keeps your provider honest** | Latency, outages and packet loss for each internet connection, for up to a year, with alerts and reports. |
 
 ## 📸 The tour
+
+### The Monitoring Wall
+Leave it open and glance at it. Every dot is an address, and when one you monitor goes down, it lights up with its name. It only shows things, so a viewer account is all the screen needs.
+
+<img src="assets/readme/wall-mix.webp" alt="Monitoring Wall, Mix view: a glowing map of 101 addresses with backup-box marked as down, surrounded by what needs attention, gateway load, recent changes, upcoming expiry dates, network use, internet latency and ping times">
+
+There are three views to choose from. On larger screens everything grows to fit, and **TV size** makes it readable from the couch.
+
+<table>
+<tr>
+<td width="50%"><img src="assets/readme/wall-orbit.webp" alt="Orbit view: a large address map with a timeline of outages, packet loss, changes and scans over the last 24 hours"></td>
+<td width="50%"><img src="assets/readme/wall-tv.webp" alt="Neon view in TV size: large internet chart, monitors, network use and gateway load"></td>
+</tr>
+<tr>
+<td align="center"><sub><b>Orbit</b>, with a timeline of the last 24 hours</sub></td>
+<td align="center"><sub><b>Neon</b>, in TV size</sub></td>
+</tr>
+</table>
+
+Setting one up: **[Monitoring Wall guide](docs/monitoring-wall.md)**
+
+### Is it you, or your internet provider?
+With UniFi Site Manager connected, see each connection's latency, outages and packet loss side by side, from the last 24 hours up to a year. Get an alert when one goes down, and a weekly or monthly report.
+
+<img src="assets/readme/internet.png" alt="Internet health for two providers over 30 days: a latency chart, a strip showing packet loss and downtime, and a list of incidents">
 
 ### Records vs. network
 Moved, renamed or swapped devices show up side by side with what you wrote down.
@@ -130,7 +159,7 @@ flowchart LR
 <details>
 <summary><b>📡 Monitoring and alerts</b></summary>
 
-- Monitoring Wall: a read-only, full-screen dashboard for a second monitor or a TV, with three views
+- [Monitoring Wall](docs/monitoring-wall.md): a read-only, full-screen dashboard for a second monitor or a TV, with three views and a TV size
 - Uptime (ping) and port monitors, with a zipped archive of old results you can browse by day
 - Internet connection health per ISP: latency, uptime, outages and packet loss from the last 24 hours up to a year, with saved history, outage alerts, weekly and monthly reports, and CSV export (UniFi Site Manager)
 - SSL certificate, domain expiry and warranty tracking
@@ -213,7 +242,7 @@ HomeLabManager/
 │   ├── alembic.ini
 │   ├── env.py
 │   └── versions/
-├── static/                    # Fonts (Inter, JetBrains Mono) and custom.css
+├── static/                    # Fonts, custom.css and wall.css (the Monitoring Wall)
 └── app/
     ├── database/db.py         # SQLAlchemy setup, get_session() context manager
     ├── models/                # ORM models (Network, IP, Device, Tag, User, etc.)
@@ -234,6 +263,7 @@ HomeLabManager/
 - [x] REST API
 - [x] Attention dashboard, records check, address history and network map
 - [x] Internet connection health: charts, history, alerts and reports
+- [x] Monitoring Wall for a second monitor or a TV
 - [ ] More reporting and a mobile-friendly layout
 
 The long version is in [home-lab-features.md](home-lab-features.md).
