@@ -20,6 +20,7 @@ from app.services.wall_service import RINGS, Gateway, Line, Local, Mark, Net, Re
 logger = logging.getLogger(__name__)
 
 VIEWS = {"mix": "Mix", "neon": "Neon", "orbit": "Orbit"}
+SIZES = ("normal", "tv")
 REFRESH = 30  # seconds
 STYLE = Path(__file__).resolve().parents[2] / "static" / "wall.css"
 LINE_COLOURS = ("#35d6ff", "#ff5cd6", "#b69cff", "#d5e2f2")
@@ -218,9 +219,8 @@ def _usage(data: Local, title: str, css: str = "", by_ring: bool = True) -> str:
                   f'transform="rotate(-90 64 64)"></circle></svg><strong>{net.percent:.0f}%</strong></span><span><b>{escape(net.name)}</b>'
                   f'<small>{escape(net.cidr)}<br>{net.used} used, <em class="{tone}">{net.free} free</em></small></span></a>')
     more = len(data.networks) - len(shown)
-    if more > 0:
-        parts += f'<a class="net" href="/networks">and {more} more</a>'
-    return _panel(title, f'<div class="nets {css}">{parts}</div>', "/networks", "wide") if parts else ""
+    aside = f"<p>and {more} more</p>" if more > 0 else ""
+    return _panel(title, f'<div class="nets {css}">{parts}</div>', "/networks", "wide", aside) if parts else ""
 
 
 def _meter(name: str, value: str, percent: float, tone: str) -> str:
@@ -365,22 +365,29 @@ def _timeline(data: Local, remote: Remote) -> str:
 
 
 # --- Views ---
+# ``tv`` leaves panels out, so the rest is big enough to read across a room.
 
-def neon(data: Local, remote: Remote) -> str:
+def neon(data: Local, remote: Remote, tv: bool = False) -> str:
+    use = _usage(data, "How full each network is", "tall", by_ring=False)
+    if tv:
+        return _row("r5", _internet(remote, data.now), _monitors(data, 3)) + _row("r3", use, _gateway(remote.gateway))
     return (_row("r5", _internet(remote, data.now), _monitors(data, 4))
-            + _row("r3", _usage(data, "How full each network is", "tall", by_ring=False), _gateway(remote.gateway))
+            + _row("r3", use, _gateway(remote.gateway))
             + _row("r4", _pings(data), _changes(data, 5)))
 
 
-def orbit(data: Local, remote: Remote) -> str:
+def orbit(data: Local, remote: Remote, tv: bool = False) -> str:
     left = (f'<section class="summary">{_headline(data)}'
             + (f'<p><a href="/uptime">{data.up} of {data.total} monitors are up</a></p>' if data.total else "")
-            + f"{_attention(data, 5)}</section>")
+            + f"{_attention(data, 3 if tv else 5)}</section>")
     return (_row("r6 middle", left, _map(data), _strips(remote, data.now))
-            + _row("snug", _usage(data, "Networks on the map")) + _row("snug", _timeline(data, remote)))
+            + ("" if tv else _row("snug", _usage(data, "Networks on the map"))) + _row("snug", _timeline(data, remote)))
 
 
-def mix(data: Local, remote: Remote) -> str:
+def mix(data: Local, remote: Remote, tv: bool = False) -> str:
+    if tv:
+        return (_row("r5", _monitors(data, 3), _map(data), _usage(data, "Networks on the map"))
+                + _row("r3", _internet(remote, data.now), _gateway(remote.gateway)))
     return (_row("r6", _column("side", _monitors(data, 3, "grow"), _gateway(remote.gateway)), _map(data),
                  _column("side", _changes(data, 5), _expiring(data, 4)))
             + _row("snug", _usage(data, "Networks on the map, and how full each one is"))
@@ -390,12 +397,15 @@ def mix(data: Local, remote: Remote) -> str:
 DRAW = {"mix": mix, "neon": neon, "orbit": orbit}
 
 
-def render_wall(view: str = ""):
+def render_wall(view: str = "", size: str = ""):
     """Build the page. It has its own look, so it doesn't use the shared layout."""
     stored = app.storage.user
-    state = {"view": view if view in VIEWS else stored.get("wall_view"), "local": None, "remote": Remote(), "busy": False}
+    state = {"view": view if view in VIEWS else stored.get("wall_view"), "size": size if size in SIZES else stored.get("wall_size"),
+             "local": None, "remote": Remote(), "busy": False}
     if state["view"] not in VIEWS:
         state["view"] = "mix"
+    if state["size"] not in SIZES:
+        state["size"] = "normal"
     ui.dark_mode(True)
     ui.page_title("Monitoring Wall")
     ui.add_head_html(f'<link rel="stylesheet" href="/static/wall.css?v={STYLE.stat().st_mtime_ns}">')  # so updates aren't cached
@@ -404,12 +414,16 @@ def render_wall(view: str = ""):
         for name, button in buttons.items():
             button.props(f'aria-pressed={"true" if name == state["view"] else "false"}')
         wall.classes(replace=f"wall {state['view']}")
+        tv = state["size"] == "tv"
+        root.classes(add="tv") if tv else root.classes(remove="tv")
+        sizer.props(f'aria-pressed={"true" if tv else "false"}')
         if state["local"]:
-            content.set_content(DRAW[state["view"]](state["local"], state["remote"]))
+            content.set_content(DRAW[state["view"]](state["local"], state["remote"], tv))
 
-    def choose(name: str) -> None:
-        state["view"] = stored["wall_view"] = name
-        ui.navigate.history.replace(f"/wall?view={name}")  # no page load, which would leave full screen
+    def choose(view: str = "", size: str = "") -> None:
+        state["view"] = stored["wall_view"] = view or state["view"]
+        state["size"] = stored["wall_size"] = size or state["size"]
+        ui.navigate.history.replace(f"/wall?view={state['view']}&size={state['size']}")  # no page load, which would leave full screen
         draw()
 
     async def refresh() -> None:
@@ -431,6 +445,7 @@ def render_wall(view: str = ""):
         finally:
             state["busy"] = False
 
+    root = ui.query("html")  # its text size sets the size of everything
     with ui.element("main").classes("wall") as wall:
         with ui.element("header"):
             ui.link("Home Lab Manager", "/").classes("name")
@@ -440,6 +455,9 @@ def render_wall(view: str = ""):
                     with ui.element("button").props("type=button").mark(name).on("click", lambda n=name: choose(n)) as buttons[name]:
                         ui.label(label)
             updated = ui.label("Loading…").classes("updated")
+            with ui.element("button").props("type=button").classes("size").mark("size").on(
+                    "click", lambda: choose(size="normal" if state["size"] == "tv" else "tv")) as sizer:
+                ui.label("TV size")
             with ui.element("button").props("type=button").classes("screen").on("click", js_handler="""() => {
                 if (document.fullscreenElement) document.exitFullscreen();
                 else document.documentElement.requestFullscreen(); }"""):

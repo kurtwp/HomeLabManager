@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from nicegui import ui
+from nicegui.elements.query import QueryElement as Query
 
 from app.models.ip_address import IPAddress, IPStatus
 from app.models.network import Network
@@ -206,10 +207,10 @@ def test_a_gap_in_the_readings_is_a_gap_in_the_line():
 
 # --- The page ---
 
-def open_wall(monkeypatch, steps, view="", local=None, remote=None):
+def open_wall(monkeypatch, steps, view="", size="", local=None, remote=None):
     monkeypatch.setattr(wall, "fetch_local", local or (lambda: service.Local(NOW)))
     monkeypatch.setattr(wall, "fetch_remote", remote or service.Remote)
-    visit(lambda: wall.render_wall(view), steps)
+    visit(lambda: wall.render_wall(view, size), steps)
 
 
 def shown(user) -> str:
@@ -242,6 +243,54 @@ def test_the_address_picks_the_view_and_a_wrong_one_is_ignored(monkeypatch):
 
     open_wall(monkeypatch, orbit, view="orbit")
     open_wall(monkeypatch, fallback, view="nonsense")
+
+
+def is_tv(user) -> bool:
+    [root] = [e for e in user.find(kind=Query).elements if e.props["selector"] == "html"]
+    return "tv" in root.props["classes"]
+
+
+def test_tv_size_can_be_switched_and_keeps_the_view(monkeypatch):
+    async def steps(user):
+        await user.should_see("Updated")
+        assert not is_tv(user) and "timeline" in shown(user)
+        user.find(marker="size").click()
+        await asyncio.sleep(0.1)
+        assert is_tv(user) and "timeline" in shown(user)
+        user.find(marker="neon").click()
+        await asyncio.sleep(0.1)
+        assert is_tv(user) and "timeline" not in shown(user)
+        user.find(marker="size").click()
+        await asyncio.sleep(0.1)
+        assert not is_tv(user)
+
+    open_wall(monkeypatch, steps, view="orbit")
+
+
+def test_the_address_picks_the_size_and_a_wrong_one_is_ignored(monkeypatch):
+    async def tv(user):
+        await user.should_see("Updated")
+        assert is_tv(user)
+
+    async def normal(user):
+        await user.should_see("Updated")
+        assert not is_tv(user)
+
+    open_wall(monkeypatch, tv, size="tv")
+    open_wall(monkeypatch, normal, size="nonsense")
+
+
+def test_tv_size_leaves_panels_out_but_never_what_needs_you(db_session):
+    add_network(db_session, hosts=2)
+    add_monitor(db_session, "nas", "down")
+    host = add_monitor(db_session, "web")
+    db_session.add(PingResult(host_id=host.id, is_up=True, latency_ms=4, timestamp=ago(minutes=1)))
+    db_session.commit()
+    data = service.read_local(db_session, NOW)
+    assert "Average ping" in wall.mix(data, service.Remote())
+    for draw in wall.DRAW.values():
+        page = draw(data, service.Remote(), tv=True)
+        assert "nas" in page and "Average ping" not in page and "Changed in" not in page
 
 
 def test_a_failed_refresh_says_so_and_keeps_the_page(monkeypatch):

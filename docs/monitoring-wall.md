@@ -1,6 +1,6 @@
 # Monitoring Wall
 
-A dashboard to leave open on a second monitor. It only shows things: there are no buttons that change anything, so viewers can use it too. To act on something, use the home page.
+A dashboard to leave open on a second monitor or a TV. It only shows things: there are no buttons that change anything, so viewers can use it too. To act on something, use the home page.
 
 **Access:** Monitoring → Monitoring Wall, or `/wall`
 
@@ -14,9 +14,26 @@ Switch views at the top. The app remembers the last one you used.
 | **Neon** | Large internet and ping charts, how full each network is, monitors, the gateway and changes | `/wall?view=neon` |
 | **Orbit** | A large map, what needs you, each internet connection by itself, and a timeline of the last 24 hours | `/wall?view=orbit` |
 
-Bookmark an address to give each monitor its own view.
+Bookmark an address to give each screen its own view. Add `&size=tv` or `&size=normal` to set its size too.
 
-**Full screen** hides the browser. Press **Esc** to leave. On a window of at least 1200 × 1000 pixels a view fits without scrolling, so on a 1920 × 1080 monitor use Full screen. The wall is always dark, whatever your theme.
+**Full screen** hides the browser. Press **Esc** to leave. On a window of at least 1200 × 1000 pixels a view fits without scrolling, so on a 1920 × 1080 monitor use Full screen. On anything larger, text and panels grow with the screen. The wall is always dark, whatever your theme.
+
+## On a TV
+
+**TV size** makes everything about 1.5 times bigger, to read from across a room. It fits any screen that is wider than it is high, without scrolling. To make room, some panels are left out:
+
+| View | Left out in TV size |
+|------|---------------------|
+| **Mix** | Ping chart, changes, what expires next |
+| **Neon** | Ping chart, changes |
+| **Orbit** | How full each network is, and the latency lines |
+
+What needs you is always shown, three at a time. Each browser remembers its own size, so a TV and a monitor on different computers can differ. If one computer drives both, bookmark an address with a size for each.
+
+- Use a small computer or a streaming stick with a current browser. Browsers built into TVs are often too old.
+- Sign in on the TV with a **viewer** account. The wall shows device names and addresses to anyone in the room.
+- Turn off the TV's screen saver and power-off timer if it should stay on.
+- On an OLED TV, a picture that stays still all day can leave a permanent mark.
 
 ## The map
 
