@@ -28,6 +28,9 @@ EVENT_TYPES = [
     "scan_complete",
     "ssl_check_failed",
     "domain_check_failed",
+    "isp_down",
+    "isp_recovered",
+    "isp_packet_loss",
 ]
 
 
@@ -171,10 +174,10 @@ def _send_email(config: dict, subject: str, message: str) -> dict:
         msg.attach(body)
 
         if config["smtp_tls"]:
-            server = smtplib.SMTP(config["smtp_host"], config["smtp_port"])
+            server = smtplib.SMTP(config["smtp_host"], config["smtp_port"], timeout=20)
             server.starttls()
         else:
-            server = smtplib.SMTP(config["smtp_host"], config["smtp_port"])
+            server = smtplib.SMTP(config["smtp_host"], config["smtp_port"], timeout=20)
 
         if config["smtp_user"] and config["smtp_pass"]:
             server.login(config["smtp_user"], config["smtp_pass"])
@@ -336,6 +339,9 @@ def get_event_type_label(event_type: str) -> str:
         "scan_complete": "Scan Complete",
         "ssl_check_failed": "SSL Certificate Check Failed",
         "domain_check_failed": "Domain Check Failed",
+        "isp_down": "ISP Down",
+        "isp_recovered": "ISP Recovered",
+        "isp_packet_loss": "ISP Packet Loss",
     }
     return labels.get(event_type, event_type)
 
@@ -446,6 +452,43 @@ def notify_domain_check_failed(failures: list[tuple[str, str]]) -> list[dict]:
                else f"🌐 {len(failures)} domain checks failed")
     message = f"{_listed([f'{name}: {error}' for name, error in failures])}\nTime: {_now()}"
     return send_notification(subject, message, priority="normal", event_type="domain_check_failed")
+
+
+def notify_isp(alert, console: str) -> list[dict]:
+    """An IspAlert that started, ended, or did both before a message could be sent."""
+    from app.services.isp_health import format_seconds
+
+    def local(time: datetime) -> str:
+        return time.replace(tzinfo=timezone.utc).astimezone().strftime("%a %b %d, %H:%M")
+
+    name = f"{alert.isp} on {console}" if alert.isp else console
+    started = local(alert.started_at)
+    if alert.kind == "loss":
+        when = f"From {started} to {local(alert.ended_at)}" if alert.ended_at else f"Since {started}"
+        return send_notification(
+            f"🟠 Packet loss: {name}", f"{when}, up to {alert.loss:g}% of packets were lost.",
+            priority="normal", event_type="isp_packet_loss")
+    if alert.kind == "quiet":
+        if alert.ended_at:
+            return send_notification(
+                f"🟢 Reporting again: {name}",
+                f"UniFi has new readings from {name}. There were none from {started} to {local(alert.ended_at)}, "
+                "and it hasn't reported an outage for that time.",
+                priority="normal", event_type="isp_recovered")
+        return send_notification(
+            f"🔴 No readings: {name}",
+            f"{name} has sent UniFi nothing since {started}. Its internet connection or the console may be down.",
+            priority="high", event_type="isp_down")
+    if not alert.ended_at:
+        return send_notification(f"🔴 ISP DOWN: {name}", f"{name} went down around {started}.",
+                                 priority="high", event_type="isp_down")
+    ended = local(alert.ended_at)
+    total = f" Total downtime: {format_seconds(alert.downtime)}." if alert.downtime else ""
+    if alert.start_sent:
+        return send_notification(f"🟢 ISP RECOVERED: {name}", f"{name} is back. It went down around {started} and "
+                                 f"was working again by {ended}.{total}", priority="normal", event_type="isp_recovered")
+    return send_notification(f"🟠 ISP was down: {name}", f"{name} was down between {started} and {ended}. "
+                             f"It is working again.{total}", priority="high", event_type="isp_down")
 
 
 def get_notification_history(limit: int = 50) -> list[NotificationLog]:

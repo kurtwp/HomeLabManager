@@ -90,6 +90,11 @@ from app.services.isp_history import save_history
 scheduler.add_job(save_history, "interval", hours=1, id="isp_history", replace_existing=True,
                   next_run_time=datetime.now().astimezone() + timedelta(minutes=1))
 
+# Look for ISP outages and heavy packet loss every 5 minutes
+from app.services.isp_alerts import check_isps
+scheduler.add_job(check_isps, "interval", minutes=5, id="isp_alerts", replace_existing=True,
+                  next_run_time=datetime.now().astimezone() + timedelta(minutes=2))
+
 # Move old ping results to the archive every night, if the Uptime page says to
 from app.services.retention_service import archive_old_pings
 scheduler.add_job(archive_old_pings, "cron", hour=3, minute=30, id="ping_archive", replace_existing=True,

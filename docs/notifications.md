@@ -107,6 +107,9 @@ NOTIFY_TELEGRAM_CHAT_ID=your_chat_id
 | 🔍 Scan Complete | Low | A scheduled scan changed something |
 | 🔒 SSL Check Failed | High | A certificate check that was working starts failing |
 | 🌐 Domain Check Failed | Normal | A domain lookup that was working starts failing |
+| 🔴 ISP Down | High | An internet connection had downtime, or a console has sent UniFi nothing for 30 minutes while another one has |
+| 🟢 ISP Recovered | Normal | The connection had two clean readings in a row. Includes the total downtime |
+| 🟠 ISP Packet Loss | Normal | 5% or more of packets lost for 15 minutes |
 | 🔒 Certificate expiring | Normal (High at 7 days or less) | A certificate enters its alert days |
 | 🌐 Domain expiring | Normal (High at 7 days or less) | A domain enters its alert days |
 
@@ -154,8 +157,9 @@ This helps troubleshoot delivery issues without checking external services.
 4. When a new update is first detected, a notification fires
 5. The **SSL checker** runs every 12 hours and verifies certificate validity
 6. The **domain checker** runs daily and verifies WHOIS expiry dates
-7. Per-event preferences are checked before sending
-8. All notifications are logged to the database regardless of delivery success
+7. The **ISP check** runs every 5 minutes on UniFi's 5-minute readings (needs `UNIFI_CLOUD_API_KEY`), so an alert arrives 5 to 15 minutes after the problem starts. If no channel can deliver it, for example because this server's own internet is down, it is tried again for a day
+8. Per-event preferences are checked before sending
+9. All notifications are logged to the database regardless of delivery success
 
 ## Tips
 
