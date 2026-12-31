@@ -13,17 +13,17 @@ from app.services.uptime_service import (
 from app.services.oui_service import lookup_manufacturer
 from app.pages.layout import page_layout
 from app.services.permissions import admin_only, can_write
-from app.services.retention_service import KEEP_OPTIONS, count_older, get_keep_days, set_keep_days
+from app.services.retention_service import KEEP_OPTIONS, count_older, get_keep_days, last_result, set_keep_days
 
 
 def _retention(session) -> None:
-    """How long ping results are kept. Deleting happens at night, not here."""
+    """How long ping results stay in the database. Archiving happens at night, not here."""
     saved = {"days": get_keep_days(session)}
 
     def explain() -> str:
         if not saved["days"]:
-            return "Nothing is deleted."
-        return f"Results older than {KEEP_OPTIONS[saved['days']]} are deleted every night at 03:30."
+            return "Nothing is archived."
+        return f"Results older than {KEEP_OPTIONS[saved['days']]} move to the archive every night at 03:30."
 
     @admin_only
     def save(days: int) -> None:
@@ -43,13 +43,13 @@ def _retention(session) -> None:
         old = await run.io_bound(count_older, days)
         if old:
             with ui.dialog() as dialog, ui.card():
-                ui.label(f"Keep ping results for {KEEP_OPTIONS[days]}?").classes("text-lg font-semibold")
-                ui.label(f"{old:,} older results will be deleted tonight at 03:30, and older ones every night "
-                         "after that. This cannot be undone.").classes("text-sm text-orange")
-                ui.label("Your monitors, their overall uptime and the up/down events are kept.").classes("text-sm")
+                ui.label(f"Keep {KEEP_OPTIONS[days]} in the database?").classes("text-lg font-semibold")
+                ui.label(f"{old:,} older results will move from the database to zipped files in the archive folder "
+                         "tonight at 03:30, and older ones every night after that. They can't be moved back.").classes("text-sm")
+                ui.label("You can still see them under History on each monitor's page.").classes("text-sm")
                 with ui.row().classes("justify-end gap-2 mt-3"):
-                    ui.button("Keep them", on_click=lambda: dialog.submit(False)).props("flat")
-                    ui.button("Delete older results", on_click=lambda: dialog.submit(True)).props("color=red")
+                    ui.button("Not now", on_click=lambda: dialog.submit(False)).props("flat")
+                    ui.button("Archive older results", on_click=lambda: dialog.submit(True)).props("color=primary")
             agreed = await dialog
             dialog.delete()
             if not agreed:
@@ -59,12 +59,14 @@ def _retention(session) -> None:
 
     with ui.card().classes("w-full mt-6"):
         with ui.row().classes("items-center gap-4"):
-            choice = ui.select(KEEP_OPTIONS, value=saved["days"], label="Keep ping results for",
+            choice = ui.select(KEEP_OPTIONS, value=saved["days"], label="Keep in the database for",
                                on_change=changed).classes("w-48")
             choice.set_enabled(can_write())
             note = ui.label(explain()).classes("text-sm text-gray-500")
-        ui.label("Includes port monitor results. Overall uptime and up/down events are always kept.").classes(
+        ui.label("Ping and port monitor results. Archived ones stay visible under History on each monitor's page.").classes(
             "text-xs text-gray-500")
+        if result := last_result(session):
+            ui.label(result).classes(f"text-xs {'text-red' if 'stopped after' in result else 'text-gray-500'}")
 
 
 def render_uptime():

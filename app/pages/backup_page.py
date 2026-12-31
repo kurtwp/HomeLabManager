@@ -1,6 +1,6 @@
 """Backup and Restore page — manage database backups from the UI."""
 
-from nicegui import ui
+from nicegui import run, ui
 
 from app.services.backup_service import (
     create_backup,
@@ -12,7 +12,7 @@ from app.services.backup_service import (
     reclaimable_bytes,
 )
 from app.pages.job_status import job_status, start_job
-from app.services import jobs
+from app.services import jobs, ping_archive
 from app.pages.layout import page_layout
 from app.services.permissions import admin_only
 
@@ -81,6 +81,26 @@ def render_backup():
                 ui.button("Create Backup Now", icon="backup", on_click=do_backup).props("color=primary")
                 ui.button("Compact database", icon="compress", on_click=confirm_compact).props("outline")
             status = job_status(["compact_db"], on_done=show_size)
+
+        with ui.card().classes("w-full mt-4"):
+            kept = ping_archive.files()
+            size = sum(path.stat().st_size for path in kept)
+            ui.label("Ping Archive").classes("text-lg font-semibold mb-2")
+            ui.label(f"{len(kept)} days, {size / (1024 * 1024):.1f} MB in the 'archive/' directory. "
+                     "Database backups don't include it.").classes("text-sm text-gray-500")
+
+            @admin_only
+            async def download_archive():
+                download.props("loading")
+                try:
+                    ui.download.file(await run.io_bound(ping_archive.bundle))
+                except Exception as error:
+                    ui.notify(f"Download failed: {error}", type="negative")
+                finally:
+                    download.props(remove="loading")
+
+            download = ui.button("Download archive", icon="download", on_click=download_archive).props("outline")
+            download.set_enabled(bool(kept))
 
         # Backup list
         ui.separator().classes("my-4")

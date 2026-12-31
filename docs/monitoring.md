@@ -50,14 +50,17 @@ Click **Add Host** and configure:
 5. **Reminder notifications** are sent every 24 hours while a host remains down
 6. Every check records latency for historical graphing
 
-### Keeping Ping Results
+### Keeping and Archiving Ping Results
 
-Every check is stored, which adds up: a few dozen monitors can reach millions of results in months. **Keep ping results for** at the bottom of the Uptime page sets how long they stay:
+Every check is stored, which adds up: a few dozen monitors can reach millions of results in months. **Keep in the database for** at the bottom of the Uptime page sets how long they stay there:
 
-- 30 days, 90 days, 180 days, 1 year, or **Everything** (the default, nothing is deleted)
-- Older results, including those from port monitors, are deleted every night at 03:30 server time. This cannot be undone
-- Monitors, their overall uptime percentages and the up/down events are kept
-- Deleting makes room inside the database file but doesn't shrink it. Use **Compact database** on the Backup & Restore page for that
+- 30 days, 90 days, 180 days, 1 year, or **Everything** (the default, nothing is archived)
+- Older results, including those from port monitors, move to the archive every night at 03:30 server time, a whole day at a time
+- Monitors, their overall uptime percentages and the up/down events stay in the database
+- The archive is one zipped CSV file per day (UTC) in the `archive/` folder, for example `archive/2026/pings_2026-07-11.zip`. You can open it in a spreadsheet
+- Each file is read back and checked before anything is deleted from the database. If that fails, nothing is deleted and the Uptime page says why
+- Archive files are kept until you delete them. They are not part of database backups; use **Download archive** on the Backup & Restore page. Results of monitors you have removed are only in the files
+- Archiving makes room inside the database file but doesn't shrink it. Use **Compact database** on the Backup & Restore page for that
 
 ### Features
 
@@ -73,6 +76,7 @@ Click any host card to see `/uptime/{id}`:
 - **Heartbeat bar** — colored blocks showing recent check results
 - **Stats row:** Current ping, Avg ping (24h), Uptime (24h), Uptime (30d)
 - **Response time chart** — line graph with selectable range (1h–24h), downtime shown as red bands
+- **History** — pick a day to see its response times, uptime and failed checks. Older days come from the archive
 - **Recent events** — status change history
 
 ---

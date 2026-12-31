@@ -90,9 +90,9 @@ from app.services.isp_history import save_history
 scheduler.add_job(save_history, "interval", hours=1, id="isp_history", replace_existing=True,
                   next_run_time=datetime.now().astimezone() + timedelta(minutes=1))
 
-# Delete old ping results every night, if the Uptime page says to
-from app.services.retention_service import delete_old_pings
-scheduler.add_job(delete_old_pings, "cron", hour=3, minute=30, id="ping_retention", replace_existing=True,
+# Move old ping results to the archive every night, if the Uptime page says to
+from app.services.retention_service import archive_old_pings
+scheduler.add_job(archive_old_pings, "cron", hour=3, minute=30, id="ping_archive", replace_existing=True,
                   misfire_grace_time=3600)
 
 

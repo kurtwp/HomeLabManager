@@ -11,6 +11,7 @@ from app.services.uptime_service import (
     check_host,
 )
 from app.pages.layout import page_layout
+from app.pages.ping_history import render_ping_history
 from app.pages.theme import chart
 
 
@@ -259,6 +260,8 @@ def render_uptime_detail(monitor_id: int):
 
             time_range.on("update:model-value", lambda: render_chart())
             render_chart()
+
+        render_ping_history(host.id)
 
         # Recent events
         with ui.card().classes("w-full mt-4"):

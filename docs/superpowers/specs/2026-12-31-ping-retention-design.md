@@ -1,25 +1,26 @@
-# Ping result retention
+# Ping result retention and archive
 
 **Why:** every uptime and port check is stored and nothing removes old ones. The live server has almost
-4 million rows, most of its 392 MB database, and every backup is a full copy. Approved in conversation.
+4 million rows, most of its 392 MB database, and gains about 170,000 a week. Zipped, a week is 0.74 MB.
+Approved in conversation.
 
-- **Uptime page:** "Keep ping results for": 30 days, 90 days, 180 days, 1 year or everything. It starts on
-  everything. Choosing a shorter time first says how many results will go, and asks.
-- **Every night at 03:30** results older than that are deleted. Port monitor results are included.
-- **Backup page:** "Compact database" gives the freed space back to the disk.
-- **History page:** its "Auto-delete older than" is renamed "Delete older than": nothing is automatic there.
+- **Uptime page:** "Keep in the database for": 30, 90 or 180 days, 1 year, or everything (the default).
+- **Every night at 03:30** older days move to `archive/<year>/pings_<day>.zip`, one CSV file per UTC day.
+- **Monitor page:** History shows one day: response times, uptime and failed checks, wherever it is stored.
+- **Backup page:** "Download archive", and "Compact database" to give freed space back to the disk.
 
 ## Rules
 
-- Monitors, their overall uptime percentages and the up/down events are never touched.
-- Deleting goes in small batches with a pause, so checks can still be saved. The setting is read again
-  before each batch, so switching back to "everything" stops it.
-- 30 days is the shortest choice, because the detail page shows 30 day uptime.
-- Compacting needs about twice the database's size free, and is refused without it.
-- Only admins can change the setting or compact.
+- A day is written to a temporary file, read back and compared before it replaces the real one. Only then
+  are its rows deleted, in small batches with a pause. A file that exists is added to, so a run that was cut
+  short can be repeated. Any error stops the run and is shown on the Uptime page.
+- The setting is read again before each day, so switching to "everything" stops the job.
+- Results from before a monitor was created aren't shown: SQLite can reuse a deleted monitor's number.
+- 30 days is the shortest choice, because the monitor page shows 30 day uptime.
+- Compacting needs about twice the database's size free. No backup or restore can start meanwhile.
 
 ## Approaches
 
-- **A setting in the database (chosen):** a small key/value table. Takes effect without a restart.
-- **A line in .env:** only read at startup.
-- **Hourly averages of old results:** smaller loss of detail, but nothing in the app shows them.
+- **Zipped CSV files (chosen):** exact, small, and readable without the app.
+- **Hourly averages in the database:** faster over long periods, but loses single checks.
+- **A second SQLite database:** exact, but moves the size elsewhere instead of reducing it.

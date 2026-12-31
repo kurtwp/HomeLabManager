@@ -130,7 +130,7 @@ flowchart LR
 <details>
 <summary><b>📡 Monitoring and alerts</b></summary>
 
-- Uptime (ping) and port monitors
+- Uptime (ping) and port monitors, with a zipped archive of old results you can browse by day
 - Internet connection health per ISP: latency, uptime, outages and packet loss from the last 24 hours up to a year, with saved history (UniFi Site Manager)
 - SSL certificate, domain expiry and warranty tracking
 - Email, webhook (Discord/Slack), Pushover and Telegram, with per-event channel choices
