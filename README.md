@@ -266,7 +266,7 @@ HomeLabManager/
 - [x] Monitoring Wall for a second monitor or a TV
 - [ ] More reporting and a mobile-friendly layout
 
-The long version is in [home-lab-features.md](home-lab-features.md).
+The original plan is in [home-lab-features.md](home-lab-features.md).
 
 ## 🤝 Join in
 

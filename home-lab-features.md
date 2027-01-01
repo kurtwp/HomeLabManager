@@ -1,5 +1,7 @@
 # Home Lab Management & Equipment Application - Phased Feature List
 
+> **This is the original plan, kept for reference.** Some of it was built differently or not at all, and newer features such as the Monitoring Wall and internet connection health are not in it. See the [README](README.md) for what the app does today and [INSTALL.md](INSTALL.md) for how to set it up.
+
 ---
 
 ## Phase 1 (MVP) - Core Functionality
@@ -263,7 +265,7 @@ See related: `192.168.1.1` (router)
 - SQLite with SQLAlchemy ORM
 - Database file: `home_lab_manager.db`
 - Simple single-file database (perfect for single-user home lab)
-- Easy backup (just copy the .db file)
+- Easy backup from the app (see [Backup & Restore](docs/backup-restore.md)). Copying the .db file while the app runs can miss recent changes
 
 **Frontend Considerations with NICEGUI:**
 - NICEGUI provides reactive UI components
