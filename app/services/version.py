@@ -14,7 +14,7 @@ from app.models.app_setting import AppSetting
 
 logger = logging.getLogger(__name__)
 
-RELEASE = "v1.3.0"  # for copies without git; raise it in the commit that gets the tag
+RELEASE = "v1.3.1"  # for copies without git; raise it in the commit that gets the tag
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = "kurtwp/HomeLabManager"
 CHECK_EVERY = timedelta(days=7)
