@@ -9,8 +9,10 @@ Open **Admin** in the side menu, then the **Backup & Restore** tab, or navigate 
 ## Creating a Backup
 
 1. Click **Create Backup Now**
-2. The current database is copied to the `backups/` directory with a timestamped filename
-3. A confirmation shows the filename and size
+2. The database is copied to the `backups/` directory with a timestamped filename. The app keeps working meanwhile
+3. The copy is checked, and a message shows its filename and size. If something is wrong, no backup is kept and the message says why
+
+A large database can take a minute. You can leave the page; the result will be there when you come back. Only one backup, restore or compacting can run at a time.
 
 Backups are named: `backup_YYYYMMDD_HHMMSS.db`
 
@@ -38,7 +40,10 @@ Also copy these yourself, especially when moving to another machine:
 1. Find the backup you want to restore in the list
 2. Click the **restore** (orange) button
 3. Confirm the restore in the dialog
-4. **Restart the application** — the restored data takes effect on next startup
+4. Wait for **Database restored**. Changes may fail to save until then
+5. **Restart the application**, so that schedules and settings are loaded from the restored data
+
+The backup is checked first, and a damaged one is refused. If a restore is interrupted, the current data stays as it was. It needs free disk space for the current database plus about three times the backup's size.
 
 Before restoring, the app saves a copy of the current database in `backups/` named `pre_restore_YYYYMMDD_HHMMSS.db`. That file does not appear in the list on this page; see **Tips** for how to go back to it.
 

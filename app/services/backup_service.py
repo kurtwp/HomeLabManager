@@ -1,14 +1,18 @@
 """Backup and restore service — SQLite database file operations."""
 
+import os
 import shutil
 import sqlite3
-import os
-from contextlib import closing
+import tempfile
+import time
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 from config import DATABASE_URL
 from app.services.permissions import admin_only
+
+BUSY_SECONDS = 30  # how long a copy waits for other changes to finish
 
 
 def _get_db_path() -> Path:
@@ -27,82 +31,123 @@ def get_backup_dir() -> Path:
     return backup_dir
 
 
-def create_backup() -> dict:
-    """
-    Create a backup of the SQLite database.
+class Damaged(RuntimeError):
+    """A database that SQLite can't read completely."""
 
-    Returns:
-        {"success": bool, "filename": str, "size_bytes": int, "error": str|None}
-    """
+
+def _stamp() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+
+
+def _size(path: Path) -> int:
+    """The file and the recent changes next to it, which are not in the file yet."""
+    wal = Path(f"{path}-wal")
+    return path.stat().st_size + (wal.stat().st_size if wal.exists() else 0)
+
+
+def _need_space(folder: Path, needed: int) -> None:
+    if shutil.disk_usage(folder.resolve()).free < needed:
+        raise RuntimeError(f"needs {needed / 1024 ** 2:.0f} MB of free disk space")
+
+
+def _check(connection: sqlite3.Connection, what: str) -> None:
     try:
-        db_path = _get_db_path()
-        if not db_path.exists():
-            return {"success": False, "filename": "", "size_bytes": 0,
-                    "error": f"Database file not found: {db_path}"}
-
-        backup_dir = get_backup_dir()
-        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        backup_filename = f"backup_{timestamp}.db"
-        backup_path = backup_dir / backup_filename
-
-        # Copy the database file
-        shutil.copy2(str(db_path), str(backup_path))
-
-        # Also copy WAL file if it exists (for consistency)
-        wal_path = Path(f"{db_path}-wal")
-        if wal_path.exists():
-            shutil.copy2(str(wal_path), str(backup_path) + "-wal")
-
-        size = backup_path.stat().st_size
-
-        return {
-            "success": True,
-            "filename": backup_filename,
-            "path": str(backup_path),
-            "size_bytes": size,
-            "error": None,
-        }
-    except Exception as e:
-        return {"success": False, "filename": "", "size_bytes": 0, "error": str(e)}
+        [result] = connection.execute("PRAGMA integrity_check(1)").fetchone()
+    except sqlite3.OperationalError:
+        raise  # not about the contents, for example a full disk
+    except sqlite3.DatabaseError as error:
+        result = str(error)
+    if result != "ok":
+        raise Damaged(f"{what} is damaged: {result}")
+    if not connection.execute("SELECT count(*) FROM sqlite_master WHERE type = 'table'").fetchone()[0]:
+        raise RuntimeError(f"{what} is empty")
 
 
-def restore_backup(backup_filename: str) -> dict:
-    """
-    Restore a database from a backup file.
-    WARNING: This replaces the current database!
+def _copy(source: sqlite3.Connection, target: sqlite3.Connection) -> None:
+    """Copy a whole database in one step, so other connections see all of it or nothing."""
+    give_up = time.monotonic() + BUSY_SECONDS
 
-    Returns:
-        {"success": bool, "error": str|None}
-    """
+    def waiting(status, remaining, total):
+        if status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) and time.monotonic() > give_up:
+            raise RuntimeError("the database is busy, try again in a minute")
+
+    source.backup(target, pages=-1, progress=waiting)
+
+
+def _save_copy(name: str) -> Path:
+    """Save the live database as one checked file. It gets its name only when it is complete."""
+    db_path, folder = _get_db_path(), get_backup_dir()
+    if not db_path.exists():
+        raise RuntimeError(f"database file not found: {db_path}")
+    _need_space(folder, _size(db_path))
+    path, unfinished = folder / name, folder / f"{name}.part"
+    unfinished.unlink(missing_ok=True)
     try:
-        backup_dir = get_backup_dir()
-        backup_path = backup_dir / backup_filename
+        with closing(sqlite3.connect(db_path, timeout=30)) as source, \
+                closing(sqlite3.connect(unfinished)) as target:
+            _copy(source, target)
+            _check(target, "the database")
+            target.execute("PRAGMA journal_mode=DELETE")  # keeps everything in the one file
+        os.replace(unfinished, path)
+    finally:
+        for end in ("", "-journal", "-wal", "-shm"):
+            Path(f"{unfinished}{end}").unlink(missing_ok=True)
+    return path
 
-        if not backup_path.exists():
-            return {"success": False, "error": f"Backup file not found: {backup_filename}"}
 
-        db_path = _get_db_path()
+def _save_before_restore() -> Path:
+    name = f"pre_restore_{_stamp()}.db"
+    try:
+        return _save_copy(name)
+    except Damaged:  # a reason to restore, so keep it as it is and go on
+        db_path, path = _get_db_path(), get_backup_dir() / name
+        for end in ("", "-wal"):
+            if Path(f"{db_path}{end}").exists():
+                shutil.copyfile(f"{db_path}{end}", f"{path}{end}")
+        return path
 
-        # Create a safety backup before restoring
-        safety_backup = backup_dir / f"pre_restore_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.db"
-        if db_path.exists():
-            shutil.copy2(str(db_path), str(safety_backup))
 
-        # Restore
-        shutil.copy2(str(backup_path), str(db_path))
+def create_backup() -> str:
+    """Back up the database, also while it is in use. Check permissions before calling."""
+    path = _save_copy(f"backup_{_stamp()}.db")
+    return f"Backup created: {path.name} ({path.stat().st_size / 1024 ** 2:.1f} MB)"
 
-        # Restore WAL if it exists in backup
-        wal_backup = Path(f"{backup_path}-wal")
-        wal_target = Path(f"{db_path}-wal")
-        if wal_backup.exists():
-            shutil.copy2(str(wal_backup), str(wal_target))
-        elif wal_target.exists():
-            # Remove stale WAL if backup doesn't have one
-            wal_target.unlink()
 
-        return {"success": True, "error": None}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
+@contextmanager
+def _open_backup(path: Path):
+    """Open a backup without changing it or leaving files next to it."""
+    wal = Path(f"{path}-wal")
+    if not wal.exists():
+        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?immutable=1", uri=True)) as connection:
+            yield connection
+        return
+    # Made by v1.3.0 or older: the last changes are in the -wal file. Opening it would merge the two.
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix="restoring_") as folder:
+        copy = Path(folder) / path.name
+        shutil.copyfile(path, copy)
+        shutil.copyfile(wal, f"{copy}-wal")
+        with closing(sqlite3.connect(copy)) as connection:
+            yield connection
+
+
+def restore_backup(backup_filename: str) -> str:
+    """Replace the contents of the live database with a backup. Check permissions before calling.
+
+    It is one transaction: if anything goes wrong, the current data stays.
+    """
+    path, db_path = get_backup_dir() / backup_filename, _get_db_path()
+    if not path.exists():
+        raise RuntimeError(f"backup file not found: {backup_filename}")
+    # The safety copy, the copy of an older backup, the new data on its way in, and the database growing
+    _need_space(path.parent, (_size(db_path) if db_path.exists() else 0) + 3 * _size(path))
+    with _open_backup(path) as source:
+        _check(source, "this backup")
+        safety = _save_before_restore() if db_path.exists() else None
+        with closing(sqlite3.connect(db_path, timeout=1)) as target:
+            _copy(source, target)
+            target.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    return ("Database restored. Restart the application to finish."
+            + (f" The data from before is in {safety.name}." if safety else ""))
 
 
 def list_backups() -> list[dict]:

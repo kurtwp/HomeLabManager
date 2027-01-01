@@ -17,12 +17,15 @@ from app.pages.layout import page_layout
 from app.services.permissions import admin_only
 
 
-def _compacting() -> bool:
-    """A copy made while the file is being rebuilt could be broken."""
-    job = jobs.get("compact_db")
-    if job and job.state == "running":
-        ui.notify("Wait until the database is compacted", type="warning")
-        return True
+JOBS = {"backup_db": "backup", "restore_db": "restore", "compact_db": "compacting"}
+
+
+def _busy() -> bool:
+    """These all work on the whole database file, so only one may run at a time."""
+    for key, name in JOBS.items():
+        if (job := jobs.get(key)) and job.state == "running":
+            ui.notify(f"Wait until the {name} is done", type="warning")
+            return True
     return False
 
 
@@ -51,21 +54,13 @@ def render_backup():
 
             @admin_only
             def do_backup():
-                if _compacting():
-                    return
-                result = create_backup()
-                if result["success"]:
-                    ui.notify(
-                        f"Backup created: {result['filename']} ({result['size_bytes'] / 1024:.0f} KB)",
-                        type="positive",
-                    )
-                    refresh_backups()
-                else:
-                    ui.notify(f"Backup failed: {result['error']}", type="negative")
+                if not _busy():
+                    start_job(status, "backup_db", "Backing up the database", create_backup)
 
             @admin_only
             def do_compact():
-                start_job(status, "compact_db", "Compacting the database", compact_database)
+                if not _busy():
+                    start_job(status, "compact_db", "Compacting the database", compact_database)
 
             def confirm_compact():
                 with ui.dialog() as dlg, ui.card():
@@ -80,7 +75,12 @@ def render_backup():
             with ui.row().classes("gap-2 mt-2"):
                 ui.button("Create Backup Now", icon="backup", on_click=do_backup).props("color=primary")
                 ui.button("Compact database", icon="compress", on_click=confirm_compact).props("outline")
-            status = job_status(["compact_db"], on_done=show_size)
+
+            def show_changes():
+                show_size()
+                refresh_backups()
+
+            status = job_status(list(JOBS), on_done=show_changes)
 
         with ui.card().classes("w-full mt-4"):
             kept = ping_archive.files()
@@ -143,7 +143,8 @@ def render_backup():
                 ui.label(f"Restore from '{filename}'?").classes("text-lg font-semibold")
                 ui.label(
                     "This will replace the current database with this backup. "
-                    "A safety backup will be created first."
+                    "A safety backup will be created first. "
+                    "Changes may fail to save until it is done."
                 ).classes("text-sm text-orange")
                 ui.label(
                     "The application must be restarted after restore."
@@ -158,28 +159,22 @@ def render_backup():
 
         @admin_only
         def do_restore(filename: str):
-            if _compacting():
-                return
-            result = restore_backup(filename)
-            if result["success"]:
-                ui.notify(
-                    "Database restored! Restart the application for changes to take effect.",
-                    type="positive",
-                )
-            else:
-                ui.notify(f"Restore failed: {result['error']}", type="negative")
+            if not _busy():
+                start_job(status, "restore_db", "Restoring the database", lambda: restore_backup(filename))
+
+        @admin_only
+        def do_delete(filename: str):
+            if not _busy():
+                delete_backup(filename)
+                refresh_backups()
+                ui.notify("Backup deleted", type="warning")
 
         def confirm_delete(filename: str):
             with ui.dialog() as dlg, ui.card():
                 ui.label(f"Delete backup '{filename}'?").classes("text-lg")
                 with ui.row().classes("justify-end gap-2 mt-2"):
                     ui.button("Cancel", on_click=dlg.close).props("flat")
-                    ui.button("Delete", on_click=lambda: (
-                        delete_backup(filename),
-                        dlg.close(),
-                        refresh_backups(),
-                        ui.notify("Backup deleted", type="warning"),
-                    )).props("color=red")
+                    ui.button("Delete", on_click=lambda: (dlg.close(), do_delete(filename))).props("color=red")
             dlg.open()
 
         refresh_backups()
