@@ -54,7 +54,9 @@ Old ping results can move from the database to zipped files in `archive/` (see [
 
 ## Storage
 
-Backups are plain SQLite `.db` files. Each backup is roughly the same size as your current database (shown at the top of the page). For a typical home lab with a few hundred IPs and devices, this is usually under 10 MB.
+Backups are plain SQLite `.db` files. Each backup is roughly the same size as your current database (shown at the top of the page). Ping results take up most of the space: without them it is usually under 10 MB, but a few dozen monitors can bring it to hundreds of MB within months. To keep it smaller, archive old results on the Uptime page, then compact the database.
+
+Backups and the ping archive are normally stored on the same disk as the app, so a failed disk or SD card would take them too. Copy `backups/` and `archive/` to another machine regularly.
 
 ## Compacting the Database
 
@@ -71,7 +73,7 @@ Backups are plain SQLite `.db` files. Each backup is roughly the same size as yo
 ## Tips
 
 - The `backups/` directory is gitignored — backups stay local to your server
-- You can manually copy backup files off the server for offsite storage
+- If a backup has a `-wal` file next to it with the same name, copy both. The `-wal` file holds recent changes
 - Backup files are standard SQLite — you can open them with any SQLite tool for inspection
 - To undo a restore, rename the `pre_restore_*` file in `backups/` so that its name starts with `backup_`, then restore it from the list
 - For automated backups, a cron job can run `sqlite3 home_lab_manager.db ".backup /path/to/copy.db"`. A plain file copy can miss recent changes while the app is running.
